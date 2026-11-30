@@ -3,6 +3,12 @@ import { useEffect, useRef, useState, useCallback, type SetStateAction } from 'r
 import { seeded, migrateV1, type Store } from './data';
 import { cloud } from './supabase';
 import { mergeWorkspace } from './workspace-merge';
+function assignDemoSerials(store:Store):Store{
+ const ledger=JSON.parse(localStorage.getItem('raia_demo_serials')||'{}') as Record<string,number>;
+ let high=Math.max(0,...Object.values(ledger),...store.orders.map(order=>order.registrationNumber||0));
+ const numbered={...store,orders:store.orders.map(order=>{const serial=ledger[order.id]||order.registrationNumber||++high;ledger[order.id]=serial;return {...order,registrationNumber:serial};})};
+ localStorage.setItem('raia_demo_serials',JSON.stringify(ledger));return numbered;
+}
 export function useWorkspace(demo: boolean) {
   const [db, rawSet] = useState<Store>(demo ? seeded : () => ({ version: 2, clients: [], operators: [], orders: [], drafts: [], activity: [] }));
   const [ready, setReady] = useState(false); const [status, setStatus] = useState('Caricamento…');
@@ -19,6 +25,7 @@ export function useWorkspace(demo: boolean) {
           const legacy = localStorage.getItem('raia_workspace_v1_2026');
           initial = saved ? JSON.parse(saved) : legacy ? migrateV1(JSON.parse(legacy)) || seeded() : seeded();
           if (!initial || initial.version !== 2 || !Array.isArray(initial.orders)) throw new Error('Backup locale non valido.');
+          initial=assignDemoSerials(initial);
         } else {
           const { data, error } = await cloud().from('raia_workspace').select('payload,revision').eq('id', 1).single();
           if (error) throw new Error('Database non disponibile. Verifica la configurazione Supabase.');
@@ -62,16 +69,23 @@ export function useWorkspace(demo: boolean) {
     queue.current = queue.current.then(async () => {
       if (blocked.current) return;
       try {
-        if (demo) localStorage.setItem('raia_workspace_v2_next_demo', JSON.stringify(next));
+        if (demo) {const accepted=assignDemoSerials(next);localStorage.setItem('raia_workspace_v2_next_demo',JSON.stringify(accepted));confirmed.current=accepted;const visible=mergeWorkspace(next,current.current,accepted);current.current=visible;rawSet(visible);}
         else {
           let saved = false;
           for(let attempt=0;attempt<8;attempt++) {
             const candidate = mergeWorkspace(base,next,confirmed.current);
             const {data,error} = await cloud().rpc('raia_save_workspace',{expected_revision:revision.current,next_payload:candidate});
             if(!error) {
-              revision.current=data; confirmed.current=candidate;
+              let accepted=candidate,acceptedRevision=data;
+              const oldNumbers=new Map(confirmed.current.orders.map(order=>[order.id,order.registrationNumber]));
+              if(candidate.orders.some(order=>!oldNumbers.has(order.id)||!order.registrationNumber||order.registrationNumber!==oldNumbers.get(order.id))){
+                const assigned=await cloud().from('raia_workspace').select('payload,revision').eq('id',1).single();
+                if(assigned.error||!assigned.data)throw Error('Commessa salvata: impossibile recuperare il numero assegnato. Ricarica prima di stampare.');
+                accepted=assigned.data.payload;acceptedRevision=assigned.data.revision;
+              }
+              revision.current=acceptedRevision; confirmed.current=accepted;
               // Rebase changes queued while this request was in flight.
-              const visible=mergeWorkspace(next,current.current,candidate);
+              const visible=mergeWorkspace(next,current.current,accepted);
               current.current=visible;rawSet(visible);
               saved=true;break;
             }

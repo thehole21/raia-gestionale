@@ -1,11 +1,9 @@
 import { type Order, type Work, type WorkRow, type Status } from './data';
 export function orderRegistrationNumbers(orders:Order[]):Map<string,number>{
- const registered=[...orders].sort((a,b)=>
-  (a.created||'9999-99-99').localeCompare(b.created||'9999-99-99')||
-  a.id.localeCompare(b.id)
- );
- return new Map(registered.map((order,index)=>[order.id,index+1]));
+ // Permanent database-assigned serial, never a date/list position.
+ return new Map(orders.filter(order=>Number.isSafeInteger(order.registrationNumber)&&order.registrationNumber!>0).map(order=>[order.id,order.registrationNumber!]));
 }
+export const commessaNumber=(order:Pick<Order,'registrationNumber'>)=>Number.isSafeInteger(order.registrationNumber)&&order.registrationNumber!>0?String(order.registrationNumber):'In assegnazione';
 export const executionDay=(order:Order)=>order.executionDate || order.created;
 export const newestEntryFirst=(a:Order,b:Order)=>(b.created||'').localeCompare(a.created||'')||b.id.localeCompare(a.id);
 export const orderGroupKey=(order:Order)=>order.id;

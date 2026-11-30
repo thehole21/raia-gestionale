@@ -6,7 +6,9 @@ import {technicalFields} from './technical-fields';
 import {orderRegistrationNumbers} from './order-groups';
 const clean=(s:unknown)=>String(s??'').replace(/[–—‑]/g,'-').replace(/[“”]/g,'"').replace(/[’‘]/g,"'").replace(/…/g,'...').replace(/\t/g,'  ');
 export async function buildWorkSheetPdf(order:Order,store:Store,code:string,logoBytes?:Uint8Array,monogramBytes?:Uint8Array,rotateBack=true):Promise<Blob>{
- code=String(orderRegistrationNumbers(store.orders).get(order.id)||order.number);
+ const serial=orderRegistrationNumbers(store.orders).get(order.id);
+ if(!serial)throw new Error('Numero commessa in assegnazione. Attendi il salvataggio prima di stampare.');
+ code=String(serial);
  const {jsPDF}=await import('jspdf');
  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:[440,330],compress:true});
  // Preserve the existing artwork proportions, centered on a 440 × 330 mm sheet.
