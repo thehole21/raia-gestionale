@@ -69,7 +69,7 @@ export async function POST(request:Request){try{
   return json({created:true,data:doc});
  }
  if(body.action==='preview'){
-  if(!body.sourceId&&!body.sourceIds&&body.document?.type!=='quote')throw new FicError('Crea un preventivo oppure scegli un documento da trasformare.');
+  if(!body.sourceId&&!body.sourceIds&&!['quote','invoice'].includes(body.document?.type))throw new FicError('Crea un preventivo o una fattura, oppure scegli un documento da trasformare.');
   const ids=body.sourceIds?joinIds(body.sourceIds):null;
   if(ids&&(body.document?.type!=='invoice'||typeof body.group!=='boolean'||body.sourceId))throw new FicError('Unione non valida.');
   if(ids)await reconcileJoinReservations(ctx.service,ctx.c.tokens.access_token,ctx.company,ids,ctx.userId);
@@ -97,7 +97,7 @@ export async function POST(request:Request){try{
    const client=store.clients.find(c=>c.id===order.clientId);if(client?.ficEntityId!==doc.entity.id||client?.ficCompanyId!==ctx.company)throw new FicError('Il cliente del documento deve corrispondere al cliente Fatture in Cloud associato alla commessa.');
    workIds=order.lines.map(l=>l.id);doc.subject='Commessa n. '+orderRegistrationNumbers(store.orders).get(order.id);
   }
-  if((sourceId||ids)&&workIds.length){const rows=(ws.payload as Store).orders.flatMap(o=>o.lines.filter(l=>workIds.includes(l.id)).map(l=>({o,l})));if(rows.length!==workIds.length)throw new FicError('Una lavorazione collegata non esiste più.');if(doc.type==='invoice'&&rows.some(({l})=>l.invoiceId||/^(si|sì|true)$/i.test(l.production?.invoicing||'')))throw new FicError('Una lavorazione è già fatturata o collegata a una bozza.');}
+  if((sourceId||ids||body.orderId)&&workIds.length){const rows=(ws.payload as Store).orders.flatMap(o=>o.lines.filter(l=>workIds.includes(l.id)).map(l=>({o,l})));if(rows.length!==workIds.length)throw new FicError('Una lavorazione collegata non esiste più.');if(doc.type==='invoice'&&rows.some(({l})=>l.invoiceId||/^(si|sì|true)$/i.test(l.production?.invoicing||'')))throw new FicError('Una lavorazione è già fatturata o collegata a una bozza.');}
   const options=transformed?transformed.options:{fix_payments:true};
   const result=await fetch(api+`/c/${ctx.company}/issued_documents/totals`,{method:'POST',headers:{Authorization:'Bearer '+ctx.c.tokens.access_token,'Content-Type':'application/json'},body:JSON.stringify({data:doc,options}),signal:AbortSignal.timeout(20000)});const totals=await result.json();if(!result.ok)throw new FicError(ficValidationMessage(totals));
   try{doc=reconcilePayments(doc,totals.data?.amount_due);}catch(e){throw new FicError((e as Error).message);}

@@ -1,0 +1,19 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f);
+const code=ts.transpileModule(fs.readFileSync('src/app/api/fatture-in-cloud/documents/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+async function scenario(role='admin',type='invoice'){
+ let op,confirmation;const writes=[],calls=[];class FicError extends Error{constructor(message,status=400){super(message);this.status=status;}}
+ const db={from:table=>{const q={select:()=>q,eq:()=>q,single:async()=>({data:table==='raia_workspace'?{payload:{orders:[],clients:[],drafts:[]},revision:1}:JSON.parse(JSON.stringify(op))}),insert:async value=>{op={...value};return {};},update:value=>{op={...op,...value};return q;}};return q;},rpc:async name=>{writes.push(name);if(name==='raia_claim_document')op.status='creating';else op.status='created';return {};}};
+ const exports={};vm.runInNewContext(code,{exports,URL,Response,AbortSignal,process:{env:{SUPABASE_SECRET_KEY:'test',NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid'}},fetch:async(url,init)=>{calls.push({url,body:JSON.parse(init.body)});return Response.json(url.endsWith('/totals')?{data:{amount_due:122,amount_net:100,amount_vat:22}}:{data:{id:99,number:12,type:'invoice'}});},require:name=>{
+ if(name==='node:crypto')return require(name);if(name==='@supabase/supabase-js')return {createClient:()=>db};
+ if(name==='@/lib/fic-server')return {FicError,bearer:()=>'',sameOrigin:()=>{},admin:async()=>{if(role!=='admin')throw new FicError('forbidden',403);return {db,userId:'admin'};},connection:async()=>({row:{company_id:9},tokens:{access_token:'test'}}),ficGet:async()=>({data:{id:2,name:'Cliente test'}}),seal:value=>{confirmation=value;return 'sealed';},unseal:()=>confirmation,failure:e=>Response.json({error:e.message},{status:e.status||502})};
+ if(name.startsWith('@/lib/'))return require('../lib/'+name.slice(6)+'.ts');throw Error(name);
+ }});
+ const document={type,date:'2026-12-07',entity:{id:2,name:'Cliente test'},e_invoice:type==='invoice',ei_data:{payment_method:'MP05'},payments_list:[{amount:0,due_date:'2027-01-06',status:'not_paid'}],items_list:[{name:'Stampa',qty:10,net_price:10,vat:{id:0}}]};
+ const preview=await exports.POST(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({action:'preview',document})}));const data=await preview.json();
+ if(role==='operator'||type==='delivery_note'){assert.equal(preview.status,role==='operator'?403:400);assert.equal(calls.length,0);return;}
+ assert.equal(preview.status,200,JSON.stringify(data));assert.equal(data.data.type,type);assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/totals'));assert.equal(data.data.payments_list[0].amount,type==='invoice'?122:0);assert.equal(op.status,'prepared');assert.equal(op.request_data.number,undefined);
+ if(type==='quote')return;
+ const created=await exports.POST(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({action:'create',confirmation:'sealed'})}));assert.equal(created.status,200);assert.equal(op.remote_id,99);assert.equal(op.status,'created');assert.equal(calls.length,2);assert.equal(calls[1].body.data.type,'invoice');assert.equal(calls[1].body.data.e_invoice,true);assert.equal(calls[1].body.data.payments_list[0].amount,122);assert.deepEqual(writes,['raia_claim_document','raia_finish_document']);
+}
+(async()=>{await scenario();await scenario('operator');await scenario('admin','delivery_note');await scenario('admin','quote');console.log('PASS standalone invoice preview/create, fiscal numbering, electronic mode, payments, quote compatibility and operator denial.');})().catch(e=>{console.error(e);process.exitCode=1;});
