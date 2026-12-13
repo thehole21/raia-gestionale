@@ -22,7 +22,7 @@ function Field({name,schema,value,onChange,info,largeText=false}:{name:string;sc
 }
 const mainKeys=['type','id','number','year','entity','date','numeration','subject','visible_subject','items_list','payments_list','notes','attachment_token'];
 export function FicDocumentsPanel({store,demo,orderRequest,onOrderRequestHandled,joinRequest,editorOnly=false,onCreated}:{store:Store;demo:boolean;orderRequest?:{id:string;key:number};onOrderRequestHandled?:()=>void;joinRequest?:{ids:number[];group:boolean;key:number};editorOnly?:boolean;onCreated?:()=>void}){
- const [type,setType]=useState('quote'),[page,setPage]=useState(1),[last,setLast]=useState(1),[documents,setDocuments]=useState<any[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[operations,setOperations]=useState<any[]>([]),[targets,setTargets]=useState<Record<number,string>>({});
+ const [type,setType]=useState('invoice'),[page,setPage]=useState(1),[last,setLast]=useState(1),[documents,setDocuments]=useState<any[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[operations,setOperations]=useState<any[]>([]),[targets,setTargets]=useState<Record<number,string>>({});
  const [relations,setRelations]=useState<Record<number,any[]>>({}),[relationStatus,setRelationStatus]=useState<Record<number,string>>({});
  const [joinSources,setJoinSources]=useState<any[]>([]);
  const [joining,setJoining]=useState<{ids:number[];group:boolean}|null>(null);
