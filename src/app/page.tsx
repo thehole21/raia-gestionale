@@ -1,4 +1,5 @@
 'use client';
+import {isWorkToFollow} from '@/lib/overview-follow-up';
 import {SolicitationWelcome} from '@/src/components/solicitation-welcome';
 import {ProcessContext, ProcessBadge, ProcessText, ProcessSelect} from '@/src/components/process-controls';
 const ProcessSettings=dynamic(()=>import('@/src/components/process-settings').then(m=>m.ProcessSettings));
@@ -124,7 +125,7 @@ function Workspace() {
   useEffect(()=>{try{const saved=sessionStorage.getItem('raia-overview-category');if(saved==='books'||saved==='general')setCategory(saved);}catch{}restoredCategory.current=true;},[]);
   useEffect(()=>{if(!restoredCategory.current)return;try{sessionStorage.setItem('raia-overview-category',category);}catch{}},[category]);
   const [orderCategory,setOrderCategory]=useState<WorkCategory>('general');
-  const [quick, setQuick] = useState<FilterType>('all');
+  const [quick, setQuick] = useState<FilterType>('unbilled');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [operatorFilter, setOperatorFilter] = useState('');
@@ -187,33 +188,28 @@ function Workspace() {
   function notify(msg: string) { setToastMessage(msg); if (toastTimeout.current) clearTimeout(toastTimeout.current); toastTimeout.current = setTimeout(() => setToastMessage(''), 3800); }
   function write(update: (current: Store) => Store) { setDb(current => update(current)); }
   function activity(current: Store, message: string): Store { return { ...current, activity: [{ id: id(), at: today(), text: message }, ...current.activity].slice(0, 80) }; }
-  function navigate(s: Section) { if(profile.role!=='admin'&&['settings','billing','messages'].includes(s))return; requestExit(()=>{setSection(s);setMobileNav(false);setDrawerOrderId(null);setDrawerWorkId(null);if(s!=='work')setSelectedWork([]);}); }
+  function navigate(s: Section) { if(profile.role!=='admin'&&['settings','billing','messages'].includes(s))return; requestExit(()=>{setSection(s);setMobileNav(false);setDrawerOrderId(null);setDrawerWorkId(null);if(s==='work'){setQuick('unbilled');setSearch('');setReportTarget(undefined);setClientFilter('');setStatusFilter('');setOperatorFilter('');setYear('');setMonth('');}if(s!=='work')setSelectedWork([]);}); }
 
   const rows = useMemo(() => flatten(db), [db.orders,db.clients,db.clientHistory,db.operators,db.operatorHistory,db.drafts]);
   const rowsByOrder=useMemo(()=>{const map=new Map<string,WorkRow[]>();for(const row of rows){const group=map.get(row.order.id)||[];group.push(row);map.set(row.order.id,group);}return map;},[rows]);
   const orderNumbers = useMemo(() => orderRegistrationNumbers(db.orders), [db.orders]);
   const overviewRows = useMemo(()=>rows.filter(r=>workCategory(r,r.order)===category),[rows,category]);
   const indexed = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows]);
-  const isPlanned = (r:WorkRow) => !isWorkClosed(r) && ['Bozza','Procedere','Da elaborare'].includes(r.status);
   const solicitedByOrder=useMemo(()=>new Map(db.orders.map(order=>[order.id,isOrderSolicited(order,now)])),[db.orders,now]);
-  const {totalPending,solicitedOrders,planned,inProgress,ready,quoteOrders}=useMemo(()=>{
-    let totalPending=0,planned=0,inProgress=0,ready=0;const solicited=new Set<string>(),quotes=new Set<string>();
-    for(const r of overviewRows){if(!isWorkClosed(r))totalPending++;if(isPlanned(r))planned++;if(['In lavorazione','In Stampa','In allestimento'].includes(r.status))inProgress++;if(['Pronto','Elaborato'].includes(r.status))ready++;if(solicitedByOrder.get(r.order.id))solicited.add(r.order.id);if(r.status==='Preventivo')quotes.add(r.order.id);}
-    return {totalPending,planned,inProgress,ready,solicitedOrders:[...solicitedByOrder.values()].filter(Boolean).length,quoteOrders:quotes.size};
-  },[overviewRows,solicitedByOrder]);
+  const followUpCount=useMemo(()=>rows.filter(isWorkToFollow).length,[rows]);
+  const solicitedOrders=useMemo(()=>[...solicitedByOrder.values()].filter(Boolean).length,[solicitedByOrder]);
+  const quoteOrders=useMemo(()=>new Set(overviewRows.filter(row=>row.status==='Preventivo').map(row=>row.order.id)).size,[overviewRows]);
   const toInvoice=useMemo(()=>rows.reduce((sum,r)=>isInvoiced(r)?sum:sum+sumWork(r),0),[rows]);
   const titleSearchIndex=useMemo(()=>new Map(rows.map(r=>[r.id,[r.order.title,r.description].join(' ').toLocaleLowerCase('it')])),[rows]);
   const searchTerm=search.trim().toLocaleLowerCase('it');
   const hasWorkTerm = (r: WorkRow, term: string) => [r.description, r.order.title, r.client.name, commessaNumber(r.order), workDdtNumber(r,r.order), r.operator.name, processLabel(db,r.status), r.order.notes, r.notes, r.order.created, r.order.executionDate, r.production?.supplier, r.production?.ddtNumber, r.production?.delivery, r.production?.invoicing, r.production?.section, r.production?.category, r.production?.comments].join(' ').toLocaleLowerCase('it').includes(term);
-  const filtered = useMemo(() => (quick==='solicited'?rows:overviewRows).filter(r => {
+  const filtered = useMemo(() => (quick==='solicited'||quick==='unbilled'?rows:overviewRows).filter(r => {
     if (searchTerm && !titleSearchIndex.get(r.id)?.includes(searchTerm)) return false;
     if (quick === 'quote' && r.status !== 'Preventivo') return false;
-    if (quick === 'active' && isWorkClosed(r)) return false;
     if (quick === 'solicited' && !solicitedByOrder.get(r.order.id)) return false;
-    if (quick === 'planned' && !isPlanned(r)) return false;
     if (quick === 'working' && !['In lavorazione','In Stampa','In allestimento'].includes(r.status)) return false;
     if (quick === 'ready' && !['Pronto', 'Elaborato'].includes(r.status)) return false;
-    if (quick === 'unbilled' && isInvoiced(r)) return false;
+    if (quick === 'unbilled' && !isWorkToFollow(r)) return false;
     if (quick === 'delivered' && r.status !== 'Consegnato') return false;
     return true;
   }).sort((a, b) => newestEntryFirst(a.order,b.order)), [rows, overviewRows, searchTerm, titleSearchIndex, quick, solicitedByOrder]);
@@ -383,12 +379,6 @@ function Workspace() {
     } catch { notify('Impossibile leggere questo file JSON.'); }
     finally { e.target.value = ''; }
   }
-  const tabSet: { id: FilterType; label: string; count: number }[] = [
-    { id: 'all', label: 'Tutti', count: overviewRows.length }, { id: 'active', label: 'Da seguire', count: totalPending },
-    { id: 'solicited', label: 'Commesse Sollecitate', count: solicitedOrders },
-    { id: 'planned', label: 'In programma', count: planned }, { id: 'working', label: 'In lavorazione', count: inProgress }, { id: 'ready', label: 'Pronti / elaborati', count: ready },
-    { id: 'unbilled', label: 'Da fatturare', count: overviewRows.filter(r=>!isInvoiced(r)).length }, { id: 'delivered', label: 'Consegnati', count: overviewRows.filter(r => r.status === 'Consegnato').length },
-  ];
   function finishOverlay(){setConfirmUnsavedExit(false);setShowNewOrder(false);setShowNewClient(false);setShowDraft(false);setDrawerWorkId(null);setDrawerOrderId(null);pendingSectionSaves.current.clear();setPendingSectionChanges(false);}
   function requestExit(action:()=>void=finishOverlay,workAlreadySaved=false){pendingExitAction.current=action;if((workChangesPending&&!workAlreadySaved)||pendingSectionSaves.current.size>0){setConfirmUnsavedExit(true);return;}action();}
   function closeOverlay(){requestExit();}
@@ -441,20 +431,20 @@ function Workspace() {
         {section === 'work' && <>
           <div className="eyebrow dashboard-date">IL PUNTO SUI LAVORI <span className="eyebrow-line" />{fmtDate(today())}</div>
           <div className="titlebar overview-titlebar"><div><h1>Panoramica</h1><p>Organizza il lavoro. Segui ogni dettaglio.</p></div><MessageBoxes/><div className="title-actions"><button className="btn btn-plain" onClick={() => { setNewClient({ name: '', email: '', phone: '', address: '', postalCode: '', city: '', province: '', country: 'IT', vat: '', taxCode: '', recipientCode: '', pec: '' }); setShowNewClient(true); }}><Users size={16}/> Nuovo cliente</button><button className="btn btn-primary" onClick={() => startOrder()}><Plus size={17}/> Nuovo lavoro</button></div></div>
-          <nav className="register-category-nav" aria-label="Tipo di lavorazione">{[{id:'general',label:'Lavorazioni generali'},{id:'books',label:'Libri'}].map(t=><button type="button" key={t.id} aria-pressed={category===t.id} className={category===t.id?'active':''} onClick={()=>{setCategory(t.id as WorkCategory);setSelectedWork([]);setQuick('all');}}>{t.label}<span>{rows.filter(r=>workCategory(r,r.order)===t.id).length}</span></button>)}</nav>
-          <div className="metrics metrics-five">
+
+          <div className="metrics overview-metrics">
+            <button type="button" aria-pressed={quick==='unbilled'} className={'metric '+(quick==='unbilled'?'metric-chosen':'')} onClick={()=>{setSearch('');setQuick('unbilled');setReportTarget(undefined);}}><div className="metric-top"><span>Lavori da seguire</span><span className="metric-icon orange"><Clock3 size={20}/></span></div><strong>{followUpCount}</strong><small>Tutte le lavorazioni non fatturate <ArrowUpRight size={13}/></small></button>
             <button className={'metric ' + (quick === 'all' ? 'metric-chosen' : '')} onClick={() => setQuick('all')}><div className="metric-top"><span>Lavorazioni totali</span><span className="metric-icon neutral"><Layers3 size={20}/></span></div><strong>{overviewRows.length}</strong><small>Tutte le voci del registro <ArrowUpRight size={13}/></small></button>
-            <button className={'metric ' + (quick === 'active' ? 'metric-chosen' : '')} onClick={() => setQuick('active')}><div className="metric-top"><span>Lavori da seguire</span><span className="metric-icon orange"><Clock3 size={20}/></span></div><strong>{totalPending}</strong><small>Ancora in corso <ArrowUpRight size={13}/></small></button>
-            <button className={'metric ' + (quick === 'planned' ? 'metric-chosen' : '')} onClick={() => setQuick('planned')}><div className="metric-top"><span>In programma</span><span className="metric-icon blue"><CalendarDays size={20}/></span></div><strong>{planned}</strong><small>Bozza, procedere e da elaborare <ArrowUpRight size={13}/></small></button>
             <button className={'metric ' + (quick === 'solicited' ? 'metric-chosen' : '')} onClick={() => setQuick('solicited')}><div className="metric-top"><span>Commesse Sollecitate</span><span className="metric-icon orange"><AlertTriangle size={20}/></span></div><strong>{solicitedOrders}</strong><small>Commesse segnalate <ArrowUpRight size={13}/></small></button>
             <button type="button" aria-pressed={quick==='quote'} className={'metric '+(quick==='quote'?'metric-chosen':'')} onClick={()=>{setSearch('');setQuick('quote');}}><div className="metric-top"><span>Preventivo</span><span className="metric-icon orange"><FileText size={20}/></span></div><strong>{quoteOrders}</strong><small>Commesse con processo Preventivo <ArrowUpRight size={13}/></small></button>
+          <nav className="register-category-nav overview-category-switch" aria-label="Tipo di lavorazione">{[{id:'books',label:'Libri'},{id:'general',label:'Lavorazioni generali'}].map(t=><button type="button" key={t.id} aria-pressed={quick==='all'&&category===t.id} className={quick==='all'&&category===t.id?'active':''} onClick={()=>{setCategory(t.id as WorkCategory);setSelectedWork([]);setQuick('all');}}>{t.label}<span>{rows.filter(r=>workCategory(r,r.order)===t.id).length}</span></button>)}</nav>
           </div>
           <div className="workspace-card overview-register-card">
-            <div className="card-top"><div><h2>{quick==='solicited'?'Commesse sollecitate':category==='books'?'Registro libri':'Registro lavorazioni generali'} {quick!=='cancelled'&&<span className="head-count">{filtered.length}</span>}</h2><p>Ogni commessa ha le proprie righe, anche per lo stesso cliente nella stessa giornata.</p></div><button disabled={quick==='cancelled'} className="btn btn-small btn-plain" onClick={exportCSV}><Download size={15}/> Esporta CSV</button></div>
-            <div className="filterbar"><form role="search" autoComplete="off" className="search-field" onSubmit={e=>e.preventDefault()}><Search size={18}/><input key="work-search" name="work-search-query" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" ref={searchRef} value={search} onChange={e => {setSearch(e.target.value);setQuick('all');}} placeholder="Cerca titolo del lavoro o nome della lavorazione…" aria-label="Cerca titolo del lavoro o nome della lavorazione"/><kbd>Ctrl K</kbd>{search && <button aria-label="Cancella ricerca" onClick={() => setSearch('')}><X size={15}/></button>}</form></div>
+            <div className="card-top"><div><h2>{quick==='unbilled'?'Lavori da seguire':quick==='solicited'?'Commesse sollecitate':category==='books'?'Registro libri':'Registro lavorazioni generali'} {quick!=='cancelled'&&<span className="head-count">{filtered.length}</span>}</h2><p>Ogni commessa ha le proprie righe, anche per lo stesso cliente nella stessa giornata.</p></div><button disabled={quick==='cancelled'} className="btn btn-small btn-plain" onClick={exportCSV}><Download size={15}/> Esporta CSV</button></div>
+            <div className="filterbar"><form role="search" autoComplete="off" className="search-field" onSubmit={e=>e.preventDefault()}><Search size={18}/><input key="work-search" name="work-search-query" type="search" autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" ref={searchRef} value={search} onChange={e => {setSearch(e.target.value);if(quick!=='unbilled')setQuick('all');}} placeholder="Cerca titolo del lavoro o nome della lavorazione…" aria-label="Cerca titolo del lavoro o nome della lavorazione"/><kbd>Ctrl K</kbd>{search && <button aria-label="Cancella ricerca" onClick={() => setSearch('')}><X size={15}/></button>}</form></div>
             <div className="card-top">{quick!=='all'&&<button className="btn btn-small btn-plain" onClick={()=>setQuick('all')}>Mostra tutti i lavori</button>}<button className="btn btn-small btn-plain" onClick={()=>setQuick(quick==='cancelled'?'all':'cancelled')}>{quick==='cancelled'?'Torna al registro':'Commesse annullate'}</button></div>
             {quick==='cancelled'?<CancelledOrders demo={demo} category={category}/>:<>
-            {!filtered.length ? <Empty title="Nessun lavoro trovato" detail="Prova un altro titolo o nome della lavorazione, oppure inserisci un nuovo lavoro."/> : category==='books'&&quick!=='solicited'?<BookRegister deliveryModes={db.deliveryModes} orderNumbers={orderNumbers} targetOrderId={reportTarget} suppliers={suppliersOf(db)} interactionVersion={interactionVersion} renderActions={stableActions} renderDelete={stableDelete} onTitleSave={stableTitle} canDelete={!failure && saveStatus !== "Salvataggio…"} getRevision={getRevision} all={overviewRows} visible={filtered} operators={db.operators} selected={selectedWork} onSelect={stableSelect} onUpdate={stableUpdate} onOpen={stableOpen} onToggleSolicited={stableSolicit} now={now}/>:<OverviewRegister deliveryModes={db.deliveryModes} targetOrderId={reportTarget} interactionVersion={interactionVersion} suppliers={suppliersOf(db)} renderActions={stableActions} renderDelete={stableDelete} onTitleSave={stableTitle} all={quick==='solicited'?rows:overviewRows} visible={filtered} operators={db.operators} selected={selectedWork} onSelect={stableSelect} onUpdate={stableUpdate} onOpen={stableOpen} onToggleSolicited={stableSolicit} orderNumbers={orderNumbers} now={now}/>}
+            {!filtered.length ? <Empty title="Nessun lavoro trovato" detail="Prova un altro titolo o nome della lavorazione, oppure inserisci un nuovo lavoro."/> : category==='books'&&!['solicited','unbilled'].includes(quick)?<BookRegister deliveryModes={db.deliveryModes} orderNumbers={orderNumbers} targetOrderId={reportTarget} suppliers={suppliersOf(db)} interactionVersion={interactionVersion} renderActions={stableActions} renderDelete={stableDelete} onTitleSave={stableTitle} canDelete={!failure && saveStatus !== "Salvataggio…"} getRevision={getRevision} all={overviewRows} visible={filtered} operators={db.operators} selected={selectedWork} onSelect={stableSelect} onUpdate={stableUpdate} onOpen={stableOpen} onToggleSolicited={stableSolicit} now={now}/>:<OverviewRegister deliveryModes={db.deliveryModes} targetOrderId={reportTarget} interactionVersion={interactionVersion} suppliers={suppliersOf(db)} renderActions={stableActions} renderDelete={stableDelete} onTitleSave={stableTitle} all={quick==='solicited'||quick==='unbilled'?rows:overviewRows} visible={filtered} operators={db.operators} selected={selectedWork} onSelect={stableSelect} onUpdate={stableUpdate} onOpen={stableOpen} onToggleSolicited={stableSolicit} orderNumbers={orderNumbers} now={now}/>}
             <div className="table-foot"><span>Mostrate <strong>{filtered.length}</strong> di {overviewRows.length} lavorazioni</span><span><span className="foot-dot"/> Modifica processo e operatore direttamente nel registro</span></div></>}
           </div>
         </>}
