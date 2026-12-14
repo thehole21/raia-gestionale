@@ -2,7 +2,7 @@ import {orderEntryLabel} from './order-entry-label';
 import type {Order,Store,Work} from './data';
 import {fmtDate,quantityLabel,workDue} from './data';
 import {operatorIds} from './assignments';
-import {technicalFields} from './technical-fields';
+import {workTechnicalFields,technicalTypeForWork} from './technical-fields';
 import {orderRegistrationNumbers} from './order-groups';
 const clean=(s:unknown)=>String(s??'').replace(/[–—‑]/g,'-').replace(/[“”]/g,'"').replace(/[’‘]/g,"'").replace(/…/g,'...').replace(/\t/g,'  ');
 export async function buildWorkSheetPdf(order:Order,store:Store,code:string,logoBytes?:Uint8Array,monogramBytes?:Uint8Array,rotateBack=true):Promise<Blob>{
@@ -76,8 +76,10 @@ export async function buildWorkSheetPdf(order:Order,store:Store,code:string,logo
  for(let index=0;index<order.lines.length;index++){
   const work=order.lines[index];
   const fields:[string,string][]=[['QUANTITÀ',quantityLabel(work)],['DATA COMMESSA',fmtDate(order.created)],['CONSEGNA RICHIESTA',fmtDate(work.production?work.production.requestedDate:order.due)],['OPERATORI',assigned(work)],['FORNITORI',work.production?.supplier||''],['MODALITÀ CONSEGNA',work.production?.delivery||'']];
+  const selectedTechnicalType=technicalTypeForWork(store,work);
+  if(selectedTechnicalType)fields.push(['TIPOLOGIA DI LAVORO',selectedTechnicalType.name]);
   const specs:[string,string][]=[];
-  for(const f of technicalFields(store).filter(f=>f.enabled&&f.printable!==false&&work.technical?.[f.key]?.trim()))specs.push([f.label.toUpperCase(),work.technical![f.key]]);
+  for(const f of workTechnicalFields(store,work).filter(f=>f.enabled&&f.printable!==false&&work.technical?.[f.key]?.trim()))specs.push([f.label.toUpperCase(),work.technical![f.key]]);
   if(work.production?.category==='Libri')fields.push(['INGRESSO / USCITA',[work.production.entryTime,work.production.exitTime].filter(Boolean).join(' / ')],['URGENZA',work.production.urgent?'Urgente':'No']);
   function layout(draw:boolean,size:number,extra=0){
    let y=19;const leading=size*.44,labelSize=Math.max(8,size-2);
