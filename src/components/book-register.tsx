@@ -20,11 +20,11 @@ import {bookProduction} from '@/lib/work-categories';
 import {groupWork,overallStatus} from '@/lib/order-groups';
 import {isOrderSolicited} from '@/lib/order-solicitation';
 
-function BookRegisterView({deliveryModes,targetOrderId,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,canDelete,getRevision,orderNumbers,now}:{suppliers:Supplier[];deliveryModes?:string[];targetOrderId?:string;interactionVersion:string;renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;orderNumbers:Map<string,number>;canDelete:boolean;getRevision:()=>number;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;now:number}){
+function BookRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,canDelete,getRevision,orderNumbers,now}:{suppliers:Supplier[];deliveryModes?:string[];targetOrderId?:string;filterKey:string;interactionVersion:string;renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;orderNumbers:Map<string,number>;canDelete:boolean;getRevision:()=>number;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;now:number}){
  const [expandedOrders,setExpandedOrders]=useState<Record<string,boolean>>({});
  const toggleOrder=(id:string)=>setExpandedOrders(current=>({...current,[id]:!current[id]}));
  const groups=useMemo(()=>groupWork(all,visible),[all,visible]);
- const {shown,footer}=useOrderWindow(groups,targetOrderId,"books");
+ const {shown,footer}=useOrderWindow(groups,targetOrderId,filterKey,"books");
  const change=(r:WorkRow,patch:Partial<ReturnType<typeof bookProduction>>)=>onUpdate(r.id,{production:{...bookProduction(r,r.order),...patch}});
  return <div className="overview-register books-register"><div className="register-toolbar"><span>{visible.length} libri · {groups.length} commesse</span></div>{shown.map(g=>{
   const main=g.visible[0];

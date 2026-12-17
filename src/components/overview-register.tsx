@@ -27,11 +27,11 @@ export function EntryDate({date,time,orderNumber,label="Entrata commessa"}:{date
  return <div className="register-entry"><div className="register-entry-heading"><span>{label.toUpperCase()}</span><strong>N. {orderNumber}</strong></div>{valid?<time dateTime={date}><strong>{date.slice(8,10)}</strong><span>{monthFormat.format(parsed!)}</span></time>:<strong className="register-date-unknown">Non precisata</strong>}{time&&<small>Ore {time}</small>}</div>;
 }
 function DataCell({label,children}:{label:string;children:ReactNode}){return <div className="register-field"><dt>{label}</dt><dd>{children}</dd></div>;}
-function OverviewRegisterView({deliveryModes,targetOrderId,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,orderNumbers,now}:{deliveryModes?:string[];targetOrderId?:string;interactionVersion:string;suppliers:Supplier[];renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;orderNumbers:Map<string,number>;now:number}){
+function OverviewRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,orderNumbers,now}:{deliveryModes?:string[];targetOrderId?:string;filterKey:string;interactionVersion:string;suppliers:Supplier[];renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;orderNumbers:Map<string,number>;now:number}){
  const [expandedOrders,setExpandedOrders]=useState<Record<string,boolean>>({});
  const toggleOrder=(id:string)=>setExpandedOrders(current=>({...current,[id]:!current[id]}));
  const groups=useMemo(()=>groupWork(all,visible),[all,visible]);
- const {shown,footer}=useOrderWindow(groups,targetOrderId);
+ const {shown,footer}=useOrderWindow(groups,targetOrderId,filterKey);
  function record(r:WorkRow,parent?:WorkRow){
   const p=r.production,books=p?.category==='Libri',due=workDue(r,r.order),historical=!!r.operatorId&&!operators.some(o=>o.id===r.operatorId);
   const solicited=isOrderSolicited(r.order,now);
