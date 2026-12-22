@@ -113,6 +113,17 @@ export function DdtPanel({demo,store}:{demo:boolean;store:Store}){
  const eligible=(d:Ddt)=>d.state==='unbilled'&&!!d.clientId&&(!sameClient||d.clientId===sameClient);
  const visible=documents.filter(d=>filter==='all'||d.state===filter);
  useEffect(()=>{if(filter==='all'||!next||loading||verifying||busy||error||visible.length>=25)return;const timer=setTimeout(()=>{void load(next);},400);return()=>clearTimeout(timer);},[filter,next,loading,verifying,busy,error,visible.length,load]);
+ const loadMoreFooter=useRef<HTMLDivElement>(null);
+ // Fill the available height once on large screens without fetching every page.
+ useEffect(()=>{
+  if(filter!=='all'||next!==2||loading||verifying||busy||error||!loadMoreFooter.current||
+   typeof IntersectionObserver==='undefined'||!window.matchMedia('(min-width: 1400px) and (min-height: 1050px)').matches)return;
+  const observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();void load(next);}
+  });
+  observer.observe(loadMoreFooter.current);
+  return()=>observer.disconnect();
+ },[filter,next,loading,verifying,busy,error,load]);
  const activePreview=preview&&visible.find(d=>d.id===preview.ddt.id);
  return <>
   <div className={'titlebar '+styles.title}>
@@ -178,7 +189,7 @@ export function DdtPanel({demo,store}:{demo:boolean;store:Store}){
      </div>
     </article>;
    })}</div>
-   <div className={styles.footer}>
+   <div className={styles.footer} ref={loadMoreFooter}>
     <span role="status">{loading?'Caricamento DDT…':verifying?'Verifica fatture collegate…':!visible.length?(next?'Ricerca nelle pagine successive…':'Nessun DDT corrispondente.'):`${documents.length} di ${total} DDT caricati · ${visible.length} visibili`}</span>
     {!!next&&<button className="btn btn-small btn-plain" disabled={busy||loading||verifying} onClick={()=>load(next)}>Carica altri DDT</button>}
    </div>
