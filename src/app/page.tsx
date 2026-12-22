@@ -26,6 +26,7 @@ import {
 
 const TechnicalSettings=dynamic(()=>import('@/src/components/technical-settings').then(m=>m.TechnicalSettings));
 import {WorkSheetButton} from '@/src/components/work-sheet-button';
+import {OrderToolButton,OrderToolsLegend} from '@/src/components/order-tool-icons';
 import {TechnicalFields,WorkNotes} from '@/src/components/technical-fields';
 const DuplicateOrderDialog=dynamic(()=>import('@/src/components/duplicate-order-dialog').then(m=>m.DuplicateOrderDialog));
 import {OperatorPicker,OperatorHistoryContext} from '@/src/components/operator-picker';
@@ -388,7 +389,20 @@ function Workspace() {
   function exitWithoutSaving(){pendingExitAction.current();}
 
   const renderDelete=useCallback((order:Order,workId:string)=><DeleteWorkButton order={order} workId={workId} canDelete={!failure&&saveStatus!=="Salvataggio…"} getRevision={getRevision}/>,[failure,saveStatus,getRevision]);
-  const renderActions=useCallback((order:Order)=><><button type="button" className="btn btn-small order-tool-button" disabled={!!failure||saveStatus==='Salvataggio…'} onClick={()=>addOrderWork(order)}><Plus size={16}/>Aggiungi lavorazione</button><AdminCifra orderId={order.id}/><FicDdtButton order={order} getRevision={getRevision} disabled={demo||!!failure||saveStatus==='Salvataggio…'}/>{profile.role==='admin'&&<button type="button" className="btn btn-small order-tool-button" disabled={demo||!!failure||saveStatus==='Salvataggio…'} onClick={()=>requestExit(()=>{setQuoteOrder({id:order.id,key:Date.now()});setSection('billing');})}><FileText size={16}/>Preventivo</button>}<WorkSheetButton order={order} store={db} demo={demo} disabled={!!failure||saveStatus==='Salvataggio…'}/><button type="button" className="btn btn-small order-tool-button order-tool-repeat" disabled={!!failure||saveStatus==='Salvataggio…'} onClick={()=>setDuplicateSource(order)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Ripeti commessa</button><OrderActions order={order} selected={selectedWork} onSelectAll={(ids,checked)=>setSelectedWork(previous=>checked?[...new Set([...previous,...ids])]:previous.filter(id=>!ids.includes(id)))} canDelete={!failure&&saveStatus!=="Salvataggio…"} getRevision={getRevision}/></>,[db,demo,rowsByOrder,selectedWork,failure,saveStatus,getRevision,profile.role]);
+  const renderActions=useCallback((order:Order,compact=false)=><>
+    <OrderToolButton tool="add" compact={compact} className="btn btn-small order-tool-button"
+      disabled={!!failure||saveStatus==='Salvataggio…'} onClick={()=>addOrderWork(order)}/>
+    <AdminCifra orderId={order.id} compact={compact}/>
+    <FicDdtButton order={order} compact={compact} getRevision={getRevision} disabled={demo||!!failure||saveStatus==='Salvataggio…'}/>
+    {profile.role==='admin'&&<OrderToolButton tool="quote" compact={compact} className="btn btn-small order-tool-button"
+      disabled={demo||!!failure||saveStatus==='Salvataggio…'} onClick={()=>requestExit(()=>{setQuoteOrder({id:order.id,key:Date.now()});setSection('billing');})}/>}
+    <WorkSheetButton order={order} store={db} demo={demo} compact={compact} disabled={!!failure||saveStatus==='Salvataggio…'}/>
+    <OrderToolButton tool="repeat" compact={compact} className="btn btn-small order-tool-button order-tool-repeat" disabled={!!failure||saveStatus==='Salvataggio…'}
+      onClick={()=>setDuplicateSource(order)}/>
+    <OrderActions order={order} compact={compact} selected={selectedWork}
+      onSelectAll={(ids,checked)=>setSelectedWork(previous=>checked?[...new Set([...previous,...ids])]:previous.filter(id=>!ids.includes(id)))}
+      canDelete={!failure&&saveStatus!=='Salvataggio…'} getRevision={getRevision}/>
+  </>,[db,demo,rowsByOrder,selectedWork,failure,saveStatus,getRevision,profile.role]);
   const workTable = (items: WorkRow[], compact = false) => <div className="table-scroll"><table className={'work-table ' + (compact ? 'table--compact' : '')}>
     <thead><tr><th className="check-col"><input type="checkbox" aria-label="Seleziona lavori visibili" checked={items.filter(r => !isInvoiced(r)).length > 0 && items.filter(r => !isInvoiced(r)).every(r => selectedWork.includes(r.id))} onChange={e => {
       const ids = items.filter(r => !isInvoiced(r)).map(r => r.id);
@@ -431,6 +445,7 @@ function Workspace() {
       <main className="content" data-section={section}>{failure && <div className="warning-strip" role="alert"><span>{failure}</span><button className="btn btn-plain" onClick={()=>download(JSON.stringify(db,null,2),'raia-modifiche-non-salvate.json','application/json')}>Esporta modifiche</button><button className="btn btn-plain" onClick={()=>{if(confirm('Ricaricare i dati salvati? Le modifiche non salvate devono essere esportate prima.'))location.reload();}}>Ricarica</button></div>}<fieldset className="workspace-fieldset" disabled={!!failure}>
         {section === 'work' && <>
           <div className="eyebrow dashboard-date">IL PUNTO SUI LAVORI <span className="eyebrow-line" />{fmtDate(today())}</div>
+          <OrderToolsLegend admin={profile.role==='admin'} value={profile.role==='admin'&&!demo}/>
           <div className="titlebar overview-titlebar"><div><h1>Panoramica</h1><p>Organizza il lavoro. Segui ogni dettaglio.</p></div><MessageBoxes/><div className="title-actions"><button className="btn btn-plain" onClick={() => { setNewClient({ name: '', email: '', phone: '', address: '', postalCode: '', city: '', province: '', country: 'IT', vat: '', taxCode: '', recipientCode: '', pec: '' }); setShowNewClient(true); }}><Users size={16}/> Nuovo cliente</button><button className="btn btn-primary" onClick={() => startOrder()}><Plus size={17}/> Nuovo lavoro</button></div></div>
 
           <div className="metrics overview-metrics">

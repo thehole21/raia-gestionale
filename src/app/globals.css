@@ -525,37 +525,118 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
   .overview-register-card > :not(.card-top):not(.filterbar) {grid-column: 1 / -1}
 }
 
-@container (min-width: 1420px) {
-  .overview-register .register-order {
-    display: grid;
-    grid-template-columns: minmax(390px, 1fr) minmax(0, max-content);
-    align-items: stretch;
-  }
-  .overview-register .register-order > .register-order-title {
-    align-content: center;
-    gap: 6px 10px;
-    padding: 4px 10px;
-    border-bottom: 0;
-  }
-  .overview-register .register-order > .register-order-actions {
-    align-self: stretch;
-    min-width: 0;
-    padding: 3px 8px;
-    border-bottom: 0;
-  }
-  .overview-register .register-order > .register-products {
-    grid-column: 1 / -1;
-    border-top: 1px solid #eadde2;
-  }
-  .overview-register .register-order-title .order-title-editor {flex-basis: 145px}
-  .overview-register .register-group-heading {padding-block: 4px}
-  .overview-register > .register-group:not(:has(.register-products:not([hidden]))) {
-    contain-intrinsic-size: auto 82px;
-  }
+@container (min-width: 960px) {
+  .overview-register .register-order > .register-order-title {gap: 6px 10px; padding: 4px 10px}
+  .overview-register > .register-group:not(:has(.register-products:not([hidden]))) {contain-intrinsic-size: auto 84px}
 }
 
 @media print {
   .overview-register .register-order > .register-order-title,
   .overview-register .register-order > .register-order-actions {display: flex}
   .overview-register .register-order {display: block}
+}
+
+
+.order-tools-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  color: #66525c;
+  font-size: 11px;
+}
+.order-tools-legend > strong {color: #77334b}
+.order-tools-legend span {display: inline-flex; gap: 4px; align-items: center; white-space: nowrap}
+.order-tools-legend svg {color: #783650}
+
+.overview-register .register-heading-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(105px, 136px) auto 30px;
+  grid-template-areas: "client status tools details";
+  align-items: center;
+  gap: 2px 8px;
+  padding: 3px 8px;
+  cursor: default;
+}
+.register-heading-tools > .register-client-open {
+  grid-area: client;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  min-height: 30px;
+  padding: 2px 3px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.register-client-open:hover strong {text-decoration: underline; text-underline-offset: 3px}
+.register-heading-tools > .register-overall {grid-area: status; width: auto; justify-self: stretch; min-width: 0; overflow: hidden; text-overflow: ellipsis}
+.register-heading-tools > .register-heading-open {grid-area: details}
+.register-heading-actions {
+  grid-area: tools;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.register-heading-actions .order-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0;
+  align-items: center;
+}
+.register-heading-tools .order-heading-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #d5c3cb;
+  border-radius: 5px;
+  background: #fffafc;
+  color: #76304b;
+}
+.register-heading-tools button.order-heading-icon:not(:disabled):hover {background: #f0dce5; border-color: #b9859a}
+.register-heading-tools .order-heading-icon:disabled {opacity: .48; cursor: default}
+.register-heading-tools .order-heading-icon.job-delete-button {color: #a2253d}
+.register-heading-tools .order-heading-has-value {border-color: #a97188; background: #f4e3ec}
+.register-heading-tools .order-heading-billing {color: #70656b; border-color: transparent; background: #ffffff8c}
+.register-heading-tools .order-heading-billing[data-billing="done"] {color: #225f42; background: #dceddf}
+.register-heading-tools .order-heading-billing[data-billing="partial"],
+.register-heading-tools .order-heading-billing[data-billing="draft"] {color: #854b11; background: #fae9c8}
+.register-heading-tools .order-heading-select {position: relative}
+.register-heading-select input {position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0}
+.register-heading-select:has(input:checked), .register-heading-select:has(input:indeterminate) {
+  background: #81354c; color: #fff; border-color: #81354c;
+}
+.register-heading-select:has(input:focus-visible) {outline: 2px solid #81354c; outline-offset: 2px}
+.register-heading-select:has(input:disabled) {opacity: .48}
+.register-value-dialog {width: min(390px, calc(100vw - 24px))}
+.register-value-dialog > form {padding: 14px}
+.register-value-actions {display: flex; justify-content: flex-end; gap: 6px}
+
+@container (max-width: 650px) {
+  .overview-register .register-heading-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(75px, auto) 30px;
+    grid-template-areas: "client status details" "tools tools tools";
+  }
+  .register-heading-actions {justify-content: flex-start}
+  .register-heading-tools > .register-overall {white-space: normal}
+}
+
+@container (min-width: 960px) {
+  .overview-register .register-heading-tools {grid-template-columns: minmax(0, 1fr) minmax(105px, 136px) auto 28px; padding-block: 2px}
+  .register-heading-tools > .register-client-open {min-height: 28px}
+  .register-heading-tools .order-heading-icon {width: 28px; height: 28px; min-height: 28px}
+  .overview-register .register-order > .register-order-title {padding-block: 2px}
+  .overview-register .register-order-title .register-entry-heading {line-height: 1.15}
+  .overview-register .register-order-title .register-entry-number {line-height: 1.02; margin-top: 0}
 }

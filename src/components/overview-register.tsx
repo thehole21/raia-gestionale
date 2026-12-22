@@ -2,7 +2,8 @@
 import {orderEntryLabel} from '@/lib/order-entry-label';
 import {useOrderWindow} from './order-window';
 import {useMemo,useState} from 'react';
-import {ProcessSelect, ProcessBadge} from './process-controls';
+import {ProcessSelect} from './process-controls';
+import {RegisterOrderHeading} from './register-order-heading';
 import {SearchableSelect} from './searchable-select';
 import {workDdtNumber} from '@/lib/delivery-selection';
 
@@ -15,9 +16,9 @@ import {bookProduction} from '@/lib/work-categories';
 import {BillingMark} from './billing-mark';
 import {OrderTitleEditor,type SaveOrderTitle} from './order-title-editor';
 import {type ReactNode} from 'react';
-import {ChevronRight,ArrowUpRight,AlertTriangle} from 'lucide-react';
+import {ArrowUpRight,AlertTriangle} from 'lucide-react';
 import {type Operator,type Work,type WorkRow,type Status,fmtDate,quantityLabel,workDue,isInvoiced} from '@/lib/data';
-import {groupWork,overallStatus,orderTitle} from '@/lib/order-groups';
+import {groupWork} from '@/lib/order-groups';
 import {isOrderSolicited} from '@/lib/order-solicitation';
 
 const entryDateFormat=new Intl.DateTimeFormat('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -34,7 +35,7 @@ export function EntryDate({date,time,orderNumber,label="Entrata commessa"}:{date
  </div>;
 }
 function DataCell({label,children}:{label:string;children:ReactNode}){return <div className="register-field"><dt>{label}</dt><dd>{children}</dd></div>;}
-function OverviewRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,orderNumbers,now}:{deliveryModes?:string[];targetOrderId?:string;filterKey:string;interactionVersion:string;suppliers:Supplier[];renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;orderNumbers:Map<string,number>;now:number}){
+function OverviewRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,orderNumbers,now}:{deliveryModes?:string[];targetOrderId?:string;filterKey:string;interactionVersion:string;suppliers:Supplier[];renderActions:(order:WorkRow['order'],compact?:boolean)=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;orderNumbers:Map<string,number>;now:number}){
  const [expandedOrders,setExpandedOrders]=useState<Record<string,boolean>>({});
  const toggleOrder=(id:string)=>setExpandedOrders(current=>({...current,[id]:!current[id]}));
  const groups=useMemo(()=>groupWork(all,visible),[all,visible]);
@@ -61,11 +62,11 @@ function OverviewRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,r
   </article>;
  }
  return <div className="overview-register"><div className="register-toolbar"><span>{groups.length} commesse · {visible.length} lavorazioni</span></div>{shown.map(g=>{
- const status=overallStatus(g.rows),orders=[...new Map(g.visible.map(r=>[r.order.id,r.order])).values()];
+ const main=g.visible[0],order=main.order;
  return <section id={'overview-order-'+g.key} tabIndex={-1} className={"register-group"+(g.rows.some(row=>isOrderSolicited(row.order,now))?" register-group-solicited":"")+(g.key===targetOrderId?" report-order-target":"")} key={g.key}>
- <button type="button" className="register-group-heading" onClick={()=>onOpen(g.visible[0])}><span className="register-company"><small>CLIENTE</small><strong>{g.client.name}</strong></span><ProcessBadge className="register-overall" status={status}/><span className="register-group-action">Dettagli commessa <ChevronRight size={18}/></span></button>
+ <RegisterOrderHeading client={g.client.name} rows={g.rows} actions={renderActions(order,true)} onOpen={()=>onOpen(main)}/>
  {g.visible.length<g.rows.length&&<p className="register-filter-note">{g.visible.length} di {g.rows.length} lavorazioni corrispondono ai filtri. Lo stato generale considera l’intero commessa.</p>}
- {orders.map((order,index)=><div className="register-order" key={order.id}><div className="register-order-title">{(index===0||order.created!==orders[0].created)&&<EntryDate label={orderEntryLabel(order)} date={order.created} orderNumber={orderNumbers.get(order.id)||'—'}/>}<span className="register-count">Tot. Lavori <strong>{order.lines.length}</strong></span>{isOrderSolicited(order,now)&&<button type="button" className="register-order-alert" aria-label={"Rimuovi sollecito: "+order.number} title="Commessa sollecitato · premi per rimuovere il sollecito" aria-pressed={true} onClick={()=>onToggleSolicited(order.id,false)}><AlertTriangle size={18}/><span>Sollecitato</span></button>}<OrderTitleEditor order={order} onSave={onTitleSave} expanded={!!expandedOrders[order.id]} onToggle={()=>toggleOrder(order.id)} controls={"order-products-"+order.id}/></div><div className="register-order-actions">{renderActions(order)}<div className="register-order-billing"><span>Fatturato</span><BillingMark rows={g.rows.filter(row=>row.order.id===order.id)}/></div></div><div className="register-products" id={"order-products-"+order.id} hidden={!expandedOrders[order.id]}>{g.visible.filter(r=>r.order.id===order.id).map(r=>record(r,g.visible[0]))}</div></div>)}
+ <div className="register-order"><div className="register-order-title"><EntryDate label={orderEntryLabel(order)} date={order.created} orderNumber={orderNumbers.get(order.id)||'—'}/><span className="register-count">Tot. Lavori <strong>{order.lines.length}</strong></span>{isOrderSolicited(order,now)&&<button type="button" className="register-order-alert" aria-label={"Rimuovi sollecito: "+order.number} title="Commessa sollecitato · premi per rimuovere il sollecito" aria-pressed={true} onClick={()=>onToggleSolicited(order.id,false)}><AlertTriangle size={18}/><span>Sollecitato</span></button>}<OrderTitleEditor order={order} onSave={onTitleSave} expanded={!!expandedOrders[order.id]} onToggle={()=>toggleOrder(order.id)} controls={"order-products-"+order.id}/></div><div className="register-products" id={"order-products-"+order.id} hidden={!expandedOrders[order.id]}>{g.visible.map(r=>record(r,main))}</div></div>
  </section>;
  })}{footer}</div>;
 }
