@@ -654,3 +654,11 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
   .overview-register .register-order-title .register-entry-heading {line-height: 1.15}
   .overview-register .register-order-title .register-entry-number {line-height: 1.02; margin-top: 0}
 }
+
+.workspace-year-filter {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:8px;color:#6b5260}
+.workspace-year-filter label {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650}
+.workspace-year-filter select {
+  min-height:30px;padding:3px 7px;border:1px solid #d8c6cf;border-radius:6px;background:#fff;color:#5a3045;font:inherit;
+}
+.workspace-year-filter small {font-size:11px}
+@media (pointer:coarse) {.workspace-year-filter select {min-height:40px;font-size:16px}}

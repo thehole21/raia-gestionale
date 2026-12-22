@@ -9,9 +9,9 @@ import styles from './document-register.module.css';
 import dynamic from 'next/dynamic';
 import {useAccess} from './access';
 const FicDocumentsPanel=dynamic(()=>import('./fic-documents-panel').then(m=>m.FicDocumentsPanel));
-export async function ddtRequest(body?:unknown,page=1,search='',signal?:AbortSignal){
+export async function ddtRequest(body?:unknown,page=1,search='',signal?:AbortSignal,year=''){
  const {data:{session}}=await cloud().auth.getSession();if(!session)throw Error('Accedi nuovamente.');
- const r=await fetch('/api/fatture-in-cloud/ddt/manage'+(body?'':'?page='+page+'&search='+encodeURIComponent(search)),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal});
+ const r=await fetch('/api/fatture-in-cloud/ddt/manage'+(body?'':'?page='+page+'&search='+encodeURIComponent(search)+(year?'&year='+encodeURIComponent(year):'')),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal});
  const data=await r.json();if(!r.ok)throw Error(data.error||'Operazione non riuscita.');
  if(data.removed){window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('raia-ddt-changed'));}return data;
 }
@@ -59,7 +59,7 @@ function DdtPreview({ddt,row,pinned,id}:{ddt:Ddt;row:HTMLElement;pinned:boolean;
  </div>,document.body);
 }
 
-export function DdtPanel({demo,store}:{demo:boolean;store:Store}){
+export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:string}){
  const {profile}=useAccess(),admin=profile.role==='admin';
  const [selected,setSelected]=useState<Ddt[]>([]),[joinRequest,setJoinRequest]=useState<{ids:number[];group:boolean;key:number}>();
  const joinKey=useRef(0),previewId=useId();
@@ -92,7 +92,7 @@ export function DdtPanel({demo,store}:{demo:boolean;store:Store}){
  const load=useCallback(async(page=1)=>{
   if(demo)return;abort.current?.abort();const controller=new AbortController();abort.current=controller;const seq=++sequence.current;setLoading(true);setVerifying(false);setError('');
   try{
-   const d=await ddtRequest(undefined,page,query,controller.signal);if(seq!==sequence.current)return;
+   const d=await ddtRequest(undefined,page,query,controller.signal,year);if(seq!==sequence.current)return;
    const fresh:Ddt[]=d.documents.map((v:Ddt)=>({...v,pending:!!v.invoiceId}));
    setDocuments(old=>page>1?[...new Map([...old,...fresh].map(v=>[v.id,v])).values()]:fresh);setNext(d.next);setTotal(d.total||0);setLoading(false);
    const ids=[...new Set(fresh.map(v=>v.invoiceId).filter(Boolean))];
@@ -102,7 +102,8 @@ export function DdtPanel({demo,store}:{demo:boolean;store:Store}){
    }
   }catch(e){if(!controller.signal.aborted&&seq===sequence.current){setError((e as Error).message);setDocuments(old=>old.map(v=>({...v,pending:false})));}}
   finally{if(seq===sequence.current){setLoading(false);setVerifying(false);}}
- },[demo,query]);
+ },[demo,query,year]);
+ useEffect(()=>{setSelected([]);setPreview(undefined);setPdf('');setTotal(0);setMessage('');},[year]);
  useEffect(()=>{setDocuments([]);setNext(0);void load();const changed=()=>{void load();};const refresh=()=>{if(!document.hidden)void load();};window.addEventListener('raia-ddt-changed',changed);window.addEventListener('focus',refresh);return()=>{abort.current?.abort();++sequence.current;window.removeEventListener('raia-ddt-changed',changed);window.removeEventListener('focus',refresh);};},[load]);
  async function act(d:Ddt,action:'open'|'delete'){
   if(action==='delete'&&!window.confirm(`Eliminare il DDT n. ${d.number} di ${d.client}? Verrà cancellato anche da Fatture in Cloud. Le lavorazioni torneranno disponibili per un nuovo DDT. Le fatture restano invariate.`))return;

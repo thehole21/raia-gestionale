@@ -4,11 +4,12 @@ import {billingState} from '@/lib/data';
 import {useMemo,useState} from 'react';
 import {type Store,type Order,fmtDate,workDue} from '@/lib/data';
 import {newestEntryFirst,orderRegistrationNumbers} from '@/lib/order-groups';
+import {calendarYear} from '@/lib/calendar-year';
 
-export function MonthlyReport({store,onOpen}:{store:Store;onOpen:(order:Order)=>void}){
+export function MonthlyReport({store,onOpen,year=''}:{store:Store;year?:string;onOpen:(order:Order)=>void}){
  const [activeOnly,setActiveOnly]=useState(false);
  const clients=useMemo(()=>new Map([...(store.clientHistory||[]),...store.clients].map(c=>[c.id,c.name])),[store.clients,store.clientHistory]);
- const all=useMemo(()=>[...store.orders].sort(newestEntryFirst),[store.orders]);
+ const all=useMemo(()=>store.orders.filter(order=>!year||calendarYear(order.created)===year).sort(newestEntryFirst),[store.orders,year]);
  const numbers=useMemo(()=>orderRegistrationNumbers(store.orders),[store.orders]);
  const active=useMemo(()=>all.filter(o=>!o.lines.length||o.lines.some(w=>!w.production?.terminated)),[all]);
  const orders=activeOnly?active:all;
