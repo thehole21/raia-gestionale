@@ -8,6 +8,7 @@ import {documentSchema,documentTypes,transformTypes,fieldLabels,readOnlyField,ty
 import {FicClientPicker} from './fic-client-picker';
 import {orderRegistrationNumbers} from '@/lib/order-groups';
 import {SearchableSelect} from './searchable-select';
+import styles from './document-register.module.css';
 const label=(k:string)=>fieldLabels[k]||k.replaceAll('_',' ');
 async function call(query='',body?:any){const {data:{session}}=await cloud().auth.getSession();if(!session)throw Error('Sessione scaduta. Accedi nuovamente.');const response=await fetch('/api/fatture-in-cloud/documents'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||'Operazione non riuscita.'),{status:response.status});return data;}
 function Field({name,schema,value,onChange,info,largeText=false}:{name:string;schema:Schema;value:any;onChange:(v:any)=>void;info:any;largeText?:boolean}){
@@ -44,11 +45,28 @@ export function FicDocumentsPanel({store,demo,orderRequest,onOrderRequestHandled
    }catch{if(!cancelled)setRelationStatus(Object.fromEntries(ids.map(id=>[id,'unknown'])));}
   })();return()=>{cancelled=true;};
  },[documents,type]);
- function relatedDocuments(d:any){if(!['invoice','delivery_note'].includes(d.type||type))return null;const linked=relations[d.id]||[],status=relationStatus[d.id];return <div className="fic-document-links">
-  {linked.map(item=><button key={item.id} className="btn btn-small btn-plain fic-linked-pdf" onClick={()=>viewDocument(item.id)}><FileText size={15}/>{item.type==='invoice'?'Fattura':'DDT'} {item.number}{item.numeration||''} · PDF</button>)}
-  {(d.type||type)==='invoice'&&d.delivery_note&&d.dn_url&&<button className="btn btn-small btn-plain fic-linked-pdf" onClick={()=>viewDocument(d.id,true)}><FileText size={15}/>DDT {d.dn_number||''} · PDF</button>}
-  <small>{status==='loading'?'Verifica collegamenti…':status==='unknown'?'Verifica collegamenti non completata':status==='done'&&!linked.length&&!(d.delivery_note&&d.dn_url)?((d.type||type)==='invoice'?'Nessun DDT collegato':'Nessuna fattura collegata'):linked.length?'Documenti collegati su Fatture in Cloud':''}</small>
- </div>;}
+ function relatedDocuments(d:any){
+  const documentType=d.type||type;
+  if(!['invoice','delivery_note'].includes(documentType))return null;
+  const buttons=(relations[d.id]||[]).map(item=><button type="button" key={item.id} className={styles.relatedButton}
+   title="Apri PDF collegato" onClick={()=>viewDocument(item.id)}><FileText size={13}/>
+   {item.type==='invoice'?'Fattura':'DDT'} {item.number}{item.numeration||''}</button>);
+  if(documentType==='invoice'&&d.delivery_note&&d.dn_url){
+   buttons.push(<button type="button" key="attached-ddt" className={styles.relatedButton}
+    title="Apri PDF del DDT" onClick={()=>viewDocument(d.id,true)}><FileText size={13}/>DDT {d.dn_number||''}</button>);
+  }
+  const status=relationStatus[d.id];
+  const statusLabel=status==='loading'?'Verifica collegamenti…':status==='unknown'?'Collegamenti da verificare':
+   status==='done'&&!buttons.length?(documentType==='invoice'?'Nessun DDT collegato':'Nessuna fattura collegata'):null;
+  return <div className={styles.links}>
+   {buttons[0]}
+   {buttons.length>1&&<details className={styles.relatedDisclosure}>
+    <summary aria-label={'Altri documenti collegati: '+(buttons.length-1)}>+{buttons.length-1}</summary>
+    <div className={styles.relatedList}>{buttons.slice(1)}</div>
+   </details>}
+   {statusLabel&&<small className={styles.relationState}>{statusLabel}</small>}
+  </div>;
+ }
  useEffect(()=>{if(editor)dialog.current?.showModal();},[editor]);useEffect(()=>{if(view)viewer.current?.showModal();},[view]);
  function change(next:any){setDoc(applyPaymentTerms(next,doc));setPreview(null);setEditorError('');}
  useEffect(()=>{if(joinRequest)void open(undefined,'invoice',joinRequest);},[joinRequest?.key]);
@@ -63,15 +81,61 @@ export function FicDocumentsPanel({store,demo,orderRequest,onOrderRequestHandled
  async function create(){if(busy||!preview?.confirmation)return;setBusy(true);setEditorError('');try{const result=await call('',{action:'create',confirmation:preview.confirmation});if(!result.created||!result.data?.id)throw Error('La creazione non è stata confermata. Verifica le operazioni prima di riprovare.');setCreated(result.data);setPreview(null);dialog.current?.querySelector('.fic-editor-body')?.scrollTo({top:0});onCreated?.();if(!editorOnly)void load();window.dispatchEvent(new Event('focus'));}catch(e){setEditorError((e as Error).message);if((e as any).status===422)setPreview(null);void load();}finally{setBusy(false);}}
  async function viewDocument(id:number,delivery=false){setError('');try{const result=await call('?mode=document&id='+id);setView(delivery?{...result.data,type:'delivery_note',number:result.data.dn_number,url:result.data.dn_url}:result.data);}catch(e){setError((e as Error).message);}}
  const fields=documentSchema.properties!;
- return <section className={editorOnly?"fic-join-host":"workspace-card fic-documents"}><div hidden={editorOnly}><div className="card-top"><div><h2>Preventivi e documenti</h2><p>Documenti dell’account Fatture in Cloud, separati dal Preventivatore.</p></div><div className="fic-create-buttons"><button type="button" className="btn btn-plain" disabled={demo||busy} onClick={()=>open()}><Plus size={17}/> Nuovo preventivo</button><button type="button" className="btn btn-primary" disabled={demo||busy} onClick={()=>open(undefined,'invoice')}><Plus size={17}/> Nuova fattura</button></div></div>
- {demo?<p className="settings-footnote">Accedi come amministratore per creare e trasformare documenti reali.</p>:<><div className="fic-document-toolbar"><label className="form-field">Documenti<select value={type} onChange={e=>{setType(e.target.value);setPage(1);setDocuments([]);}}>{Object.entries(documentTypes).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn btn-plain" disabled={loading} onClick={load}><RefreshCw size={16}/> Aggiorna</button></div>{error&&<p className="error-text" role="alert">{error}</p>}{loading&&<p role="status">Caricamento documenti…</p>}
- {!loading&&!error&&!documents.length&&<p className="settings-footnote">Nessun documento in questa sezione.</p>}
- <div className="fic-document-list">{documents.map(d=><article className="fic-document-row" key={d.id}><div><strong>{documentTypes[d.type]||documentTypes[type]} {d.number}{d.numeration||''}</strong><span>{d.entity?.name}</span><small>{d.date} · {d.visible_subject||d.subject||'Senza oggetto'}</small>{relatedDocuments(d)}</div><b>{money(d.amount_gross??d.amount_net??0)}</b><div className="fic-document-actions"><button className="btn btn-plain" onClick={()=>viewDocument(d.id)}><FileText size={16}/> PDF {documentTypes[d.type||type]}</button>{!!transformTypes[d.type||type]?.length&&<><select aria-label={'Trasforma documento '+d.number+' in'} value={targets[d.id]||''} onChange={e=>setTargets({...targets,[d.id]:e.target.value})}><option value="">Trasforma in…</option>{transformTypes[d.type||type].map(t=><option key={t} value={t}>{documentTypes[t]}</option>)}</select><button className="btn btn-primary" disabled={!targets[d.id]||busy} onClick={()=>open(d.id,targets[d.id])}><ArrowRightLeft size={16}/> Trasforma</button></>}</div></article>)}</div>
- <div className="fic-document-toolbar"><button className="btn btn-plain" disabled={loading||page<=1} onClick={()=>setPage(page-1)}>Precedenti</button><span>Pagina {page} di {last}</span><button className="btn btn-plain" disabled={loading||page>=last} onClick={()=>setPage(page+1)}>Successivi</button></div>
- {!!operations.length&&<details className="fic-field-group" open><summary>Operazioni da verificare ({operations.length})</summary>{operations.map(op=><div className="fic-document-row" key={op.id}><div><strong>{documentTypes[op.target_type]} · esito da verificare</strong><small>{op.created_at}</small><p>Verifica il documento già creato senza inviare una seconda richiesta.</p></div>{!op.remote_id&&<input aria-label="ID documento già presente in Fatture in Cloud" placeholder="ID documento Fatture in Cloud" type="number" min="1" value={remoteIds[op.id]||''} onChange={e=>setRemoteIds({...remoteIds,[op.id]:e.target.value})}/>}<button className="btn btn-plain" disabled={busy||(!op.remote_id&&!remoteIds[op.id])} onClick={async()=>{setBusy(true);try{await call('',{action:'recover',operationId:op.id,remoteId:remoteIds[op.id]});await load();onCreated?.();window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('raia-ddt-changed'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Verifica operazione</button></div>)}</details>}
- </>}</div>
-  {editorOnly&&!!operations.length&&<details className="fic-field-group" open><summary>Operazioni da verificare ({operations.length})</summary>{operations.map(op=><div className="fic-document-row" key={op.id}><div><strong>{documentTypes[op.target_type]} · esito da verificare</strong><small>{op.created_at}</small><p>Verifica il documento già creato senza inviare una seconda richiesta.</p></div>{!op.remote_id&&<input aria-label="ID documento già presente in Fatture in Cloud" placeholder="ID documento Fatture in Cloud" type="number" min="1" value={remoteIds[op.id]||''} onChange={e=>setRemoteIds({...remoteIds,[op.id]:e.target.value})}/>}<button className="btn btn-plain" disabled={busy||(!op.remote_id&&!remoteIds[op.id])} onClick={async()=>{setBusy(true);try{await call('',{action:'recover',operationId:op.id,remoteId:remoteIds[op.id]});await load();onCreated?.();window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('raia-ddt-changed'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Verifica operazione</button></div>)}</details>}
- {editorOnly&&error&&<p className="error-text" role="alert">{error}</p>}
+ const recovery=operations.length>0&&<details className="fic-field-group" open><summary>Operazioni da verificare ({operations.length})</summary>{operations.map(op=><div className="fic-document-row" key={op.id}><div><strong>{documentTypes[op.target_type]} · esito da verificare</strong><small>{op.created_at}</small><p>Verifica il documento già creato senza inviare una seconda richiesta.</p></div>{!op.remote_id&&<input aria-label="ID documento già presente in Fatture in Cloud" placeholder="ID documento Fatture in Cloud" type="number" min="1" value={remoteIds[op.id]||''} onChange={e=>setRemoteIds({...remoteIds,[op.id]:e.target.value})}/>}<button className="btn btn-plain" disabled={busy||(!op.remote_id&&!remoteIds[op.id])} onClick={async()=>{setBusy(true);try{await call('',{action:'recover',operationId:op.id,remoteId:remoteIds[op.id]});await load();onCreated?.();window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('raia-ddt-changed'));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}>Verifica operazione</button></div>)}</details>;
+ return <>
+  {!editorOnly&&<div className={'titlebar '+styles.title+' '+styles.billingTitle}>
+   <h1>Fatturazione</h1>
+   <div className={styles.creation}>
+    <button type="button" className="btn btn-small btn-plain" disabled={demo||busy} onClick={()=>open()}><Plus size={15}/> Nuovo preventivo</button>
+    <button type="button" className="btn btn-small btn-primary" disabled={demo||busy} onClick={()=>open(undefined,'invoice')}><Plus size={15}/> Nuova fattura</button>
+   </div>
+  </div>}
+  <section className={editorOnly?'fic-join-host':'workspace-card '+styles.manager}>
+   {!editorOnly&&(demo?<p className={styles.notice}>Accedi come amministratore per creare e trasformare documenti reali.</p>:<>
+    <div className={styles.controls+' '+styles.billingControls}>
+     <label>Documenti
+      <select className={styles.typeSelect} value={type} onChange={e=>{setType(e.target.value);setPage(1);setDocuments([]);}}>
+       {Object.entries(documentTypes).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+      </select>
+     </label>
+     <button type="button" className="btn btn-small btn-plain" disabled={loading} onClick={load}><RefreshCw size={14}/> Aggiorna</button>
+    </div>
+    {documents.length>0&&<div className={styles.list}>{documents.map(d=>{
+     const documentType=d.type||type,documentLabel=documentTypes[documentType]||documentTypes[type];
+     const number=String(d.number)+(d.numeration||''),subject=d.visible_subject||d.subject||'Senza oggetto';
+     const links=relatedDocuments(d),targetsForType=transformTypes[documentType]||[];
+     return <article className={styles.row+' '+styles.billingRow} data-relations={!!links} key={d.id}>
+      <div className={styles.info+' '+styles.billingInfo}>
+       <strong className={styles.documentNumber}>{documentLabel} {number}</strong>
+       <span className={styles.client} title={d.entity?.name}>{d.entity?.name||'—'}</span>
+       <span className={styles.subject} title={subject}>{subject}</span>
+       <time className={styles.date} dateTime={d.date||undefined}>{d.date||'—'}</time>
+      </div>
+      {links}
+      <b className={styles.amount}>{money(d.amount_gross??d.amount_net??0)}</b>
+      <div className={styles.actions+' '+styles.billingActions}>
+       <button type="button" className="icon-btn" title={'PDF '+documentLabel} aria-label={'PDF '+documentLabel+' '+number} onClick={()=>viewDocument(d.id)}><FileText size={16}/></button>
+       {targetsForType.length>0&&<>
+        <select aria-label={'Trasforma documento '+number+' in'} value={targets[d.id]||''} onChange={e=>setTargets({...targets,[d.id]:e.target.value})}>
+         <option value="">Trasforma in…</option>
+         {targetsForType.map(t=><option key={t} value={t}>{documentTypes[t]}</option>)}
+        </select>
+        <button type="button" className="icon-btn" title="Trasforma" aria-label={'Trasforma '+documentLabel+' '+number}
+         disabled={!targets[d.id]||busy} onClick={()=>open(d.id,targets[d.id])}><ArrowRightLeft size={16}/></button>
+       </>}
+      </div>
+     </article>;
+    })}</div>}
+    <div className={styles.footer}>
+     <span role="status">{loading?'Caricamento documenti…':documents.length?`${documents.length} documenti · Pagina ${page} di ${last}`:!error?'Nessun documento in questa sezione.':''}</span>
+     {last>1&&<div className={styles.pagination}>
+      <button type="button" className="btn btn-small btn-plain" disabled={loading||page<=1} onClick={()=>setPage(page-1)}>Precedenti</button>
+      <button type="button" className="btn btn-small btn-plain" disabled={loading||page>=last} onClick={()=>setPage(page+1)}>Successivi</button>
+     </div>}
+    </div>
+   </>)}
+   {error&&<p className={'error-text '+styles.notice} role="alert">{error}</p>}
+   {recovery}
  {editor&&<dialog ref={dialog} className="fic-editor fic-editor-compact fic-composer" aria-labelledby="fic-editor-title" onCancel={e=>{e.preventDefault();if(!busy&&(!doc.items_list||created||window.confirm('Chiudere il documento senza salvarlo?')))setEditor(false);}}><header><div><small>FATTURE IN CLOUD</small><h2 id="fic-editor-title">{created?'Documento creato':joining?`${joining.group?'Unisci e raggruppa':'Unisci'} ${joining.ids.length} DDT in fattura`:source?`Trasforma ${documentTypes[source.type]} ${source.number} in ${documentTypes[doc.type]}`:doc.type==='invoice'?'Nuova fattura':'Nuovo preventivo'}</h2><p>{source?'Il documento originale viene conservato.':'Numerazione progressiva gestita da Fatture in Cloud.'}</p></div><button className="icon-btn" aria-label="Chiudi documento" disabled={busy} onClick={()=>{if(created||window.confirm('Chiudere il documento senza salvarlo?'))setEditor(false);}}><X/></button></header><div className="fic-editor-body">
  {joining&&!!joinSources.length&&<div className="fic-joined-sources"><strong>DDT inclusi nella fattura</strong>{joinSources.map(s=><span key={s.id}>DDT {s.number}{s.numeration||''} · {s.date}</span>)}</div>}{busy&&<p role="status">Operazione in corso…</p>}{editorError&&<p className="error-text" role="alert">{editorError}</p>}
  {created?<div className="fic-created"><h3>{documentTypes[created.type]} n. {created.number}{created.numeration||''}</h3><p>Salvato nell’account Fatture in Cloud. Nessun invio automatico allo SDI.</p>{created.url&&<a className="btn btn-primary" href={created.url} target="_blank" rel="noreferrer">Apri / scarica PDF</a>}</div>:doc.items_list&&<fieldset disabled={busy} className="workspace-fieldset"><section className="fic-editor-section fic-identity"><div className="fic-customer-card"><h3>Cliente</h3><label className="form-field">Seleziona cliente<FicClientPicker endpoint="clients" value={String(doc.entity?.id||'')} initial={doc.entity} disabled={!!source||busy} onChange={entity=>change({...doc,entity})}/></label><div className="fic-fields fic-client-fields">{['name','vat_number','tax_code','address_street','address_city','address_postal_code','address_province','email'].map(k=><Field key={k} name={k} schema={fields.entity.properties![k]} value={doc.entity?.[k]} info={info} onChange={v=>change({...doc,entity:{...doc.entity,[k]:v}})}/>)}</div><Field name="entity" schema={{...fields.entity,properties:Object.fromEntries(Object.entries(fields.entity.properties!).filter(([k])=>!['name','vat_number','tax_code','address_street','address_city','address_postal_code','address_province','email'].includes(k)))}} value={doc.entity} info={info} onChange={v=>change({...doc,entity:{...doc.entity,...v}})}/></div><div className="fic-document-card"><h3>Dati documento</h3><div className="fic-fields"><label className="form-field">Numero<strong className="fic-auto-number">Automatico · Fatture in Cloud</strong></label>{['date','numeration','currency','language',...(doc.type==='invoice'?['e_invoice']:[])].map(k=><Field key={k} name={k} schema={fields[k]} value={doc[k]} info={info} onChange={v=>change({...doc,[k]:v})}/>)}</div><div className="fic-fields fic-subject-fields">{['visible_subject','subject'].map(k=><Field key={k} name={k} schema={fields[k]} value={doc[k]} info={info} onChange={v=>change({...doc,[k]:v})}/>)}</div>{!source&&!joining&&<label className="form-field">Collega a una commessa (facoltativo)<SearchableSelect value={orderId} onChange={e=>{setOrderId(e.target.value);setPreview(null);if(e.target.value)setDoc(fromOrder(e.target.value,doc));}}><option value="">Documento indipendente</option>{store.orders.filter(o=>store.clients.find(c=>c.id===o.clientId)?.ficEntityId===doc.entity?.id).map(o=><option key={o.id} value={o.id}>{o.registrationNumber||o.number} · {o.title}</option>)}</SearchableSelect></label>}</div></section>
@@ -81,5 +145,6 @@ export function FicDocumentsPanel({store,demo,orderRequest,onOrderRequestHandled
  {preview&&<section className="fic-preview"><h3>Riepilogo da confermare</h3><p>{preview.data.entity.name} · {documentTypes[preview.data.type]} · {preview.data.date}</p><p>Imponibile <strong>{money(preview.totals.amount_net)}</strong> · IVA <strong>{money(preview.totals.amount_vat)}</strong></p>{preview.data.payments_list?.length>0&&<p>Scadenze: {preview.data.payments_list.map((p:any)=>p.due_date+' · '+money(p.amount)+(p.status==='paid'?' (pagato)':'')).join(' / ')}</p>}<strong className="fic-preview-total">Totale {money(preview.totals.amount_due??preview.totals.amount_gross)}</strong><p>La conferma crea un documento reale nell’account Fatture in Cloud.</p></section>}</fieldset>}
  </div><footer>{editorError&&<p className="error-text fic-footer-error" role="alert">{editorError}</p>}{busy&&<p role="status">Operazione in corso, attendi l’esito…</p>}<button type="button" className="btn btn-plain" disabled={busy} onClick={()=>{if(created||window.confirm('Chiudere il documento senza salvarlo?'))setEditor(false);}}>Chiudi</button>{!created&&doc.items_list&&(preview?<button className="btn btn-primary" disabled={busy} onClick={create}>{busy?'Creazione in corso…':'Conferma e crea '+documentTypes[doc.type]?.toLowerCase()}</button>:<button className="btn btn-primary" disabled={busy||!doc.entity?.id} onClick={calculate}>Calcola e verifica</button>)}</footer></dialog>}
  {view&&<dialog ref={viewer} className="fic-editor fic-viewer" aria-label="Documento Fatture in Cloud" onCancel={()=>setView(null)}><header><h2>{documentTypes[view.type]} {view.number}{view.numeration||''}</h2><button className="icon-btn" aria-label="Chiudi anteprima" onClick={()=>setView(null)}><X/></button></header>{view.url?<><iframe title="Anteprima PDF del documento" src={view.url}/><footer><a className="btn btn-primary" href={view.url} target="_blank" rel="noreferrer">Apri / scarica PDF</a></footer></>:<p>PDF non disponibile per questo documento.</p>}</dialog>}
- </section>;
+   </section>
+ </>;
 }

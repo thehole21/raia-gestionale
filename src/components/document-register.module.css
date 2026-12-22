@@ -10,7 +10,7 @@
 }
 
 .manager {
-  container: ddt / inline-size;
+  container: document-register / inline-size;
 }
 
 .controls, .join, .footer {
@@ -185,7 +185,7 @@
 .preview li small {display: block; color: #665660; margin-top: 2px}
 .preview p {margin: 4px 0 0; color: #665660}
 
-@container ddt (max-width: 830px) {
+@container document-register (max-width: 830px) {
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "info actions" "status actions";
@@ -207,4 +207,85 @@
 @media (pointer: coarse) {
   .actions :global(.icon-btn) {min-height: 40px; min-width: 32px}
   .pick {min-height: 40px}
+}
+
+.billingRow {
+  grid-template-columns: minmax(0, 1fr) minmax(126px, 162px) 98px auto;
+  grid-template-areas: "info links amount actions";
+}
+
+.billingRow[data-relations="false"] {
+  grid-template-columns: minmax(0, 1fr) 98px auto;
+  grid-template-areas: "info amount actions";
+}
+
+.billingInfo {grid-template-columns: minmax(86px, auto) minmax(0, 1.1fr) minmax(0, 1fr) 84px}
+.documentNumber {color: #70243c; font-weight: 750; overflow-wrap: anywhere}
+.amount {grid-area: amount; justify-self: end; white-space: nowrap; font-variant-numeric: tabular-nums}
+.links {grid-area: links; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px}
+
+.relatedButton, .relatedDisclosure summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 23px;
+  padding: 2px 6px;
+  border: 1px solid #cfe0d5;
+  border-radius: 4px;
+  background: #edf5f0;
+  color: #245138;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.relatedButton svg {flex-shrink: 0}
+.relatedDisclosure summary {white-space: nowrap}
+.relatedList {display: grid; gap: 3px; margin-top: 3px}
+.relationState {color: #665761; font-size: 11px}
+.billingActions {min-width: 0; gap: 3px}
+.billingActions select, .typeSelect {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 1px solid #ded5d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #4a3642;
+  font: inherit;
+  font-size: 12px;
+}
+.billingActions select {width: 120px}
+.billingControls {justify-content: flex-start}
+.billingControls label {display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px}
+.creation {display: flex; align-items: center; flex-wrap: wrap; gap: 5px}
+.pagination {display: flex; flex-wrap: wrap; align-items: center; gap: 5px}
+
+@container document-register (max-width: 830px) {
+  .billingRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "info amount" "links actions";
+  }
+  .billingRow[data-relations="false"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "info amount" "actions actions";
+  }
+  .billingInfo {grid-template-columns: minmax(66px, auto) minmax(0, 1fr)}
+}
+
+@container document-register (max-width: 430px) {
+  .billingRow {gap: 3px 6px}
+  .billingActions select {width: 108px}
+  .billingActions {flex-wrap: wrap}
+}
+
+@media (max-width: 600px) {
+  .title.billingTitle {flex-wrap: wrap}
+}
+
+@media (pointer: coarse) {
+  .relatedButton, .relatedDisclosure summary, .billingActions select {min-height: 36px}
 }

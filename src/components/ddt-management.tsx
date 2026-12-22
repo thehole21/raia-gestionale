@@ -5,7 +5,7 @@ import {FileText,RefreshCw,Trash2,ExternalLink,ReceiptText} from 'lucide-react';
 import {cloud} from '@/lib/supabase';
 import {fmtDate,type Store} from '@/lib/data';
 import type {DdtItemsPreview} from '@/lib/fic-ddt-preview';
-import styles from './ddt-management.module.css';
+import styles from './document-register.module.css';
 import dynamic from 'next/dynamic';
 import {useAccess} from './access';
 const FicDocumentsPanel=dynamic(()=>import('./fic-documents-panel').then(m=>m.FicDocumentsPanel));
