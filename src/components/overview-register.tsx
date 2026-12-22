@@ -20,11 +20,18 @@ import {type Operator,type Work,type WorkRow,type Status,fmtDate,quantityLabel,w
 import {groupWork,overallStatus,orderTitle} from '@/lib/order-groups';
 import {isOrderSolicited} from '@/lib/order-solicitation';
 
-const monthFormat=new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric'});
+const entryDateFormat=new Intl.DateTimeFormat('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
 export function EntryDate({date,time,orderNumber,label="Entrata commessa"}:{date:string;time?:string;orderNumber:number|string;label?:string}){
  const parsed=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00'):null;
  const valid=parsed&&Number.isFinite(parsed.getTime());
- return <div className="register-entry"><div className="register-entry-heading"><span>{label.toUpperCase()}</span><strong>N. {orderNumber}</strong></div>{valid?<time dateTime={date}><strong>{date.slice(8,10)}</strong><span>{monthFormat.format(parsed!)}</span></time>:<strong className="register-date-unknown">Non precisata</strong>}{time&&<small>Ore {time}</small>}</div>;
+ return <div className="register-entry">
+  <div className="register-entry-heading">
+   <span>{label.toUpperCase()}</span>
+   {valid?<time className="register-entry-date" dateTime={date}>{entryDateFormat.format(parsed!)}</time>:<strong className="register-entry-date">Non precisata</strong>}
+  </div>
+  <strong className="register-entry-number">N. {orderNumber}</strong>
+  {time&&<small>Ore {time}</small>}
+ </div>;
 }
 function DataCell({label,children}:{label:string;children:ReactNode}){return <div className="register-field"><dt>{label}</dt><dd>{children}</dd></div>;}
 function OverviewRegisterView({deliveryModes,targetOrderId,filterKey,suppliers,renderActions,renderDelete,onTitleSave,all,visible,operators,selected,onSelect,onUpdate,onOpen,onToggleSolicited,orderNumbers,now}:{deliveryModes?:string[];targetOrderId?:string;filterKey:string;interactionVersion:string;suppliers:Supplier[];renderActions:(order:WorkRow['order'])=>ReactNode;renderDelete:(order:WorkRow['order'],workId:string)=>ReactNode;onTitleSave:SaveOrderTitle;all:WorkRow[];visible:WorkRow[];operators:Operator[];selected:string[];onSelect:(id:string,checked:boolean)=>void;onUpdate:(id:string,changes:Partial<Work>)=>void;onOpen:(row:WorkRow)=>void;onToggleSolicited:(orderId:string,solicited:boolean)=>void;orderNumbers:Map<string,number>;now:number}){
