@@ -548,7 +548,16 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
 }
 .order-tools-legend > strong {color: #77334b}
 .order-tools-legend span {display: inline-flex; gap: 4px; align-items: center; white-space: nowrap}
-.order-tools-legend svg {color: #783650}
+.order-tools-legend svg {color: var(--tool-ink, #783650)}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="add"] {--tool-ink: #216239; --tool-fill: #e2f2e6; --tool-line: #b6d6c0}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="value"] {--tool-ink: #643383; --tool-fill: #f0e5f8; --tool-line: #d3b9e5}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="ddt"] {--tool-ink: #185995; --tool-fill: #e2effd; --tool-line: #b6d1ed}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="quote"] {--tool-ink: #884008; --tool-fill: #fff0dc; --tool-line: #e7c39a}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="sheet"] {--tool-ink: #10615b; --tool-fill: #ddf3ef; --tool-line: #a7d6cf}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="repeat"] {--tool-ink: #3e479a; --tool-fill: #e9ebfb; --tool-line: #c1c6ec}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="select"] {--tool-ink: #8c285d; --tool-fill: #f9e4f0; --tool-line: #e0b0ce}
+:is(.register-heading-tools, .order-tools-legend) [data-order-tool="details"] {--tool-ink: #42505e; --tool-fill: #eaf0f4; --tool-line: #c3ced7}
+.order-tools-legend [data-order-tool="billed"] {--tool-ink: #d01232}
 
 .overview-register .register-heading-tools {
   display: grid;
@@ -599,23 +608,28 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
   min-height: 30px;
   padding: 0;
   margin: 0;
-  border: 1px solid #d5c3cb;
+  border: 1px solid var(--tool-line, #d5c3cb);
   border-radius: 5px;
-  background: #fffafc;
-  color: #76304b;
+  background: var(--tool-fill, #fffafc);
+  color: var(--tool-ink, #76304b);
 }
 .register-heading-tools button.order-heading-icon:not(:disabled):hover {background: #f0dce5; border-color: #b9859a}
+.register-heading-tools button.order-heading-icon[data-order-tool]:not([data-order-tool="delete"]):not(:disabled):hover {
+  background: color-mix(in srgb, var(--tool-fill) 86%, var(--tool-ink));
+  border-color: var(--tool-ink);
+}
 .register-heading-tools .order-heading-icon:disabled {opacity: .48; cursor: default}
 .register-heading-tools .order-heading-icon.job-delete-button {color: #a2253d}
-.register-heading-tools .order-heading-has-value {border-color: #a97188; background: #f4e3ec}
+.register-heading-tools .order-heading-has-value {border-color: var(--tool-ink); background: #e8d4f4}
 .register-heading-tools .order-heading-billing {color: #70656b; border-color: transparent; background: #ffffff8c}
+.register-heading-tools .order-heading-billing[data-billing="open"] {color: #fff; background: #d01232; border-color: #b90f2c}
 .register-heading-tools .order-heading-billing[data-billing="done"] {color: #225f42; background: #dceddf}
 .register-heading-tools .order-heading-billing[data-billing="partial"],
 .register-heading-tools .order-heading-billing[data-billing="draft"] {color: #854b11; background: #fae9c8}
 .register-heading-tools .order-heading-select {position: relative}
 .register-heading-select input {position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0}
 .register-heading-select:has(input:checked), .register-heading-select:has(input:indeterminate) {
-  background: #81354c; color: #fff; border-color: #81354c;
+  background: var(--tool-ink); color: #fff; border-color: var(--tool-ink);
 }
 .register-heading-select:has(input:focus-visible) {outline: 2px solid #81354c; outline-offset: 2px}
 .register-heading-select:has(input:disabled) {opacity: .48}
