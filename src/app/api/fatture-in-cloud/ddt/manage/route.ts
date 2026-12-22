@@ -2,6 +2,7 @@ import {ddtContext} from '@/lib/fic-ddt-server';
 import {bearer,connection,failure,FicError,sameOrigin,ficGet} from '@/lib/fic-server';
 import {inspectDdt,trackedDdts} from '@/lib/fic-ddt-management';
 import {ddtInvoiceLink} from '@/lib/fic-ddt-status';
+import {ddtItemsPreview} from '@/lib/fic-ddt-preview';
 export const runtime='nodejs';export const maxDuration=60;
 const json=(data:unknown)=>Response.json(data,{headers:{'Cache-Control':'no-store'}});
 async function context(request:Request){const ctx=await ddtContext(bearer(request)),c=await connection(ctx);if(!c?.row.company_id)throw new FicError('Un amministratore deve collegare Fatture in Cloud.',409);return {ctx,c};}
@@ -12,11 +13,19 @@ export async function GET(request:Request){try{
  const filter=words.map(w=>`(entity.name contains '${w}' or any_subject contains '${w}'${/^\d+$/.test(w)?' or number = '+Number(w):''})`).join(' and ');
  const result=await ficGet(c.tokens.access_token,`/c/${c.row.company_id}/issued_documents?type=delivery_note&per_page=25&page=${page}&fieldset=detailed&sort=-date,-number${filter?'&q='+encodeURIComponent(filter):''}`);
  // Return the list immediately; invoice details are resolved separately.
- const documents=(result.data||[]).map((d:any)=>{const link=ddtInvoiceLink(d);return {id:d.id,number:String(d.number)+(d.numeration||''),client:d.entity?.name||'',clientId:d.entity?.id||0,subject:d.visible_subject||d.subject||'',date:d.date,state:link.state==='linked'?'unknown':link.state,invoiceId:link.id||null,invoiceNumber:''};});
+ const documents=(result.data||[]).map((d:any)=>{const link=ddtInvoiceLink(d);return {id:d.id,number:String(d.number)+(d.numeration||''),client:d.entity?.name||'',clientId:d.entity?.id||0,subject:d.visible_subject||d.subject||'',date:d.date,state:link.state==='linked'?'unknown':link.state,invoiceId:link.id||null,invoiceNumber:'',itemsPreview:ddtItemsPreview(d.items_list)};});
  return json({documents,next:result.current_page<result.last_page?page+1:0,total:result.total});
  }catch(e){return failure(e);}}
 export async function POST(request:Request){try{
  sameOrigin(request);const {ctx,c}=await context(request),body=await request.json();
+ if(body.action==='preview'){
+  if(!Number.isSafeInteger(body.id)||body.id<1)throw new FicError('DDT non valido.');
+  const document=(await ficGet(c.tokens.access_token,'/c/'+c.row.company_id+'/issued_documents/'+body.id+'?fields=id,type,items_list')).data;
+  if(document?.id!==body.id||document.type!=='delivery_note')throw new FicError('DDT non disponibile.',404);
+  const itemsPreview=ddtItemsPreview(document.items_list);
+  if(!itemsPreview)throw new FicError('Righe del DDT non disponibili.',502);
+  return json({itemsPreview});
+ }
  if(body.action==='verify-invoices'){
   if(!Array.isArray(body.ids)||body.ids.length>25||body.ids.some((id:unknown)=>!Number.isSafeInteger(id)||Number(id)<1))throw new FicError('Documenti non validi.');
   const ids=[...new Set<number>(body.ids)],invoices:{id:number;state:string;number:string;url?:string}[]=[];
