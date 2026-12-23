@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),ts=require('typescript'),path=require('node:path');
 function load(file,globals={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:()=>({}),...globals});return exports;}
-const {documentYearQuery}=load('lib/calendar-year.ts');
+const {documentYearQuery,documentPeriodQuery}=load('lib/calendar-year.ts');
 const {ddtInvoiceLink}=load('lib/fic-ddt-status.ts');
 const {ddtItemsPreview}=load('lib/fic-ddt-preview.ts');
 assert.equal(ddtInvoiceLink({merged_in:null}).state,'unbilled');
@@ -33,7 +33,7 @@ async function check(statuses,remove=false,{type='delivery_note',setup=false,rpc
 (async()=>{
  const calls=[];
  const items=Array.from({length:6},(_,i)=>({name:'Articolo '+(i+1),description:'Descrizione '+(i+1),qty:i+1,measure:'pz',net_price:123}));
- const mocks={ddtContext:async()=>({}),bearer:()=> 'token',connection:async()=>({tokens:{access_token:'token'},row:{company_id:1}}),sameOrigin:()=>{},FicError,ddtInvoiceLink,ddtItemsPreview,documentYearQuery,
+ const mocks={ddtContext:async()=>({}),bearer:()=> 'token',connection:async()=>({tokens:{access_token:'token'},row:{company_id:1}}),sameOrigin:()=>{},FicError,ddtInvoiceLink,ddtItemsPreview,documentYearQuery,documentPeriodQuery,
  failure:e=>new Response(JSON.stringify({error:e.message}),{status:e.status||500}),
  ficGet:async(token,url)=>{calls.push(url);if(url.includes('?type=delivery_note'))return {data:[{id:1,number:1,merged_in:{id:10},items_list:items},{id:2,number:2,merged_in:null}],current_page:1,last_page:2,total:30};if(url.includes('/2?'))return {data:{id:2,type:'delivery_note',items_list:[]}};if(url.includes('/10?'))return {data:{id:10,type:'invoice',number:7}};throw Error('API unavailable');}};
  const route=load('src/app/api/fatture-in-cloud/ddt/manage/route.ts',{require:()=>mocks,Response,URL});
@@ -56,7 +56,14 @@ async function check(statuses,remove=false,{type='delivery_note',setup=false,rpc
  const annualRequest=new URL(calls.at(-1),'https://api.test');
  assert.equal(annualRequest.searchParams.get('page'),'2');
  assert.equal(annualRequest.searchParams.get('q'),"date >= '2025-01-01' and date <= '2025-12-31' and (entity.name contains 'RAIA' or any_subject contains 'RAIA')");
+ const monthly=await route.GET({url:'https://local.test?page=2&year=2024&month=2&search=RAIA'});
+ assert.equal(monthly.status,200);
+ assert.equal(new URL(calls.at(-1),'https://api.test').searchParams.get('q'),"date >= '2024-02-01' and date <= '2024-02-29' and (entity.name contains 'RAIA' or any_subject contains 'RAIA')");
+ const counts=await route.GET({url:'https://local.test?mode=months&year=2025&page=2'});assert.equal(counts.status,200);
+ const countRequest=new URL(calls.at(-1),'https://api.test');assert.equal(countRequest.searchParams.get('per_page'),'100');assert.equal(countRequest.searchParams.get('fields'),'id,date');
  const previousCalls=calls.length;
+ assert.equal((await route.GET({url:'https://local.test?year=2025&month=13'})).status,400);
+ assert.equal((await route.GET({url:'https://local.test?month=1'})).status,400);
  assert.equal((await route.GET({url:'https://local.test?year=2025x'})).status,400);
  assert.equal(calls.length,previousCalls);
  console.log('PASS immediate DDT list, deferred invoice checks, bounded delivery-note item previews and API failure safety.');

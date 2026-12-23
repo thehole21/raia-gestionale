@@ -1,4 +1,4 @@
-import {documentYearQuery} from '@/lib/calendar-year';
+import {documentPeriodQuery,documentYearQuery} from '@/lib/calendar-year';
 import {ddtContext} from '@/lib/fic-ddt-server';
 import {bearer,connection,failure,FicError,sameOrigin,ficGet} from '@/lib/fic-server';
 import {inspectDdt,trackedDdts} from '@/lib/fic-ddt-management';
@@ -11,8 +11,9 @@ export async function GET(request:Request){try{
  const {c}=await context(request),q=new URL(request.url).searchParams,page=Number(q.get('page')||1);
  if(!Number.isSafeInteger(page)||page<1||page>100000)throw new FicError('Pagina non valida.');
  const words=(q.get('search')||'').slice(0,120).match(/[\p{L}\p{N}]+/gu)||[];
- const year=q.get('year'),period=documentYearQuery(year);
- if(year&&!period)throw new FicError('Anno non valido.');
+ const year=q.get('year'),month=q.get('month'),period=documentPeriodQuery(year,month);
+ if((year||month)&&!period)throw new FicError('Anno o mese non valido.');
+ if(q.get('mode')==='months'){if(!year||month)throw new FicError('Seleziona un anno valido.');return json(await ficGet(c.tokens.access_token,`/c/${c.row.company_id}/issued_documents?type=delivery_note&page=${page}&per_page=100&fields=id,date&sort=-date&q=${encodeURIComponent(period)}`));}
  const searchFilter=words.map(w=>`(entity.name contains '${w}' or any_subject contains '${w}'${/^\d+$/.test(w)?' or number = '+Number(w):''})`).join(' and ');
  const filter=[period,searchFilter].filter(Boolean).join(' and ');
  const result=await ficGet(c.tokens.access_token,`/c/${c.row.company_id}/issued_documents?type=delivery_note&per_page=25&page=${page}&fieldset=detailed&sort=-date,-number${filter?'&q='+encodeURIComponent(filter):''}`);

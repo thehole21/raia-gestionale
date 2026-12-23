@@ -1,7 +1,8 @@
 'use client';
+import {DocumentMonths} from './document-months';
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {FileText,RefreshCw,Trash2,ExternalLink,ReceiptText} from 'lucide-react';
+import {Pencil,FileText,RefreshCw,Trash2,ExternalLink,ReceiptText} from 'lucide-react';
 import {cloud} from '@/lib/supabase';
 import {fmtDate,type Store} from '@/lib/data';
 import type {DdtItemsPreview} from '@/lib/fic-ddt-preview';
@@ -9,9 +10,9 @@ import styles from './document-register.module.css';
 import dynamic from 'next/dynamic';
 import {useAccess} from './access';
 const FicDocumentsPanel=dynamic(()=>import('./fic-documents-panel').then(m=>m.FicDocumentsPanel));
-export async function ddtRequest(body?:unknown,page=1,search='',signal?:AbortSignal,year=''){
+export async function ddtRequest(body?:unknown,page=1,search='',signal?:AbortSignal,year='',month=''){
  const {data:{session}}=await cloud().auth.getSession();if(!session)throw Error('Accedi nuovamente.');
- const r=await fetch('/api/fatture-in-cloud/ddt/manage'+(body?'':'?page='+page+'&search='+encodeURIComponent(search)+(year?'&year='+encodeURIComponent(year):'')),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal});
+ const r=await fetch('/api/fatture-in-cloud/ddt/manage'+(body?'':'?page='+page+'&search='+encodeURIComponent(search)+(year?'&year='+encodeURIComponent(year):'')+(month?'&month='+month:'')),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal});
  const data=await r.json();if(!r.ok)throw Error(data.error||'Operazione non riuscita.');
  if(data.removed){window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('raia-ddt-changed'));}return data;
 }
@@ -27,7 +28,6 @@ export function DdtSync({disabled}:{disabled:boolean}){
 type Ddt={id:number;number:string;client:string;subject:string;date:string;state:'billed'|'unbilled'|'unknown';invoiceNumber:string;invoiceUrl?:string;invoiceId?:number;pending?:boolean;clientId:number;itemsPreview?:DdtItemsPreview};
 type VisiblePreview={ddt:Ddt;row:HTMLElement;pinned:boolean};
 const quantityFormat=new Intl.NumberFormat('it-IT',{maximumFractionDigits:6});
-
 function DdtPreview({ddt,row,pinned,id}:{ddt:Ddt;row:HTMLElement;pinned:boolean;id:string}){
  const [fallback,setFallback]=useState<DdtItemsPreview>(),[failed,setFailed]=useState(false);
  const preview=ddt.itemsPreview??fallback;
@@ -58,10 +58,13 @@ function DdtPreview({ddt,row,pinned,id}:{ddt:Ddt;row:HTMLElement;pinned:boolean;
   {!!preview?.remaining&&<p>Altre {preview.remaining} {preview.remaining===1?'voce':'voci'}</p>}
  </div>,document.body);
 }
-
 export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:string}){
  const {profile}=useAccess(),admin=profile.role==='admin';
+ const [month,setMonth]=useState(''),[monthRevision,setMonthRevision]=useState(0);
+ const listYear=month?(year||String(new Date().getFullYear())):year;
+ useEffect(()=>setMonth(''),[year]);
  const [selected,setSelected]=useState<Ddt[]>([]),[joinRequest,setJoinRequest]=useState<{ids:number[];group:boolean;key:number}>();
+ const [editRequest,setEditRequest]=useState<{id:number;key:number}>();
  const joinKey=useRef(0),previewId=useId();
  const [preview,setPreview]=useState<VisiblePreview>();
  const previewRow=preview?.row;
@@ -92,7 +95,7 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
  const load=useCallback(async(page=1)=>{
   if(demo)return;abort.current?.abort();const controller=new AbortController();abort.current=controller;const seq=++sequence.current;setLoading(true);setVerifying(false);setError('');
   try{
-   const d=await ddtRequest(undefined,page,query,controller.signal,year);if(seq!==sequence.current)return;
+   const d=await ddtRequest(undefined,page,query,controller.signal,listYear,month);if(seq!==sequence.current)return;
    const fresh:Ddt[]=d.documents.map((v:Ddt)=>({...v,pending:!!v.invoiceId}));
    setDocuments(old=>page>1?[...new Map([...old,...fresh].map(v=>[v.id,v])).values()]:fresh);setNext(d.next);setTotal(d.total||0);setLoading(false);
    const ids=[...new Set(fresh.map(v=>v.invoiceId).filter(Boolean))];
@@ -102,14 +105,14 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
    }
   }catch(e){if(!controller.signal.aborted&&seq===sequence.current){setError((e as Error).message);setDocuments(old=>old.map(v=>({...v,pending:false})));}}
   finally{if(seq===sequence.current){setLoading(false);setVerifying(false);}}
- },[demo,query,year]);
- useEffect(()=>{setSelected([]);setPreview(undefined);setPdf('');setTotal(0);setMessage('');},[year]);
+ },[demo,query,year,month]);
+ useEffect(()=>{setSelected([]);setPreview(undefined);setPdf('');setTotal(0);setMessage('');},[year,month]);
  useEffect(()=>{setDocuments([]);setNext(0);void load();const changed=()=>{void load();};const refresh=()=>{if(!document.hidden)void load();};window.addEventListener('raia-ddt-changed',changed);window.addEventListener('focus',refresh);return()=>{abort.current?.abort();++sequence.current;window.removeEventListener('raia-ddt-changed',changed);window.removeEventListener('focus',refresh);};},[load]);
  async function act(d:Ddt,action:'open'|'delete'){
   if(action==='delete'&&!window.confirm(`Eliminare il DDT n. ${d.number} di ${d.client}? Verrà cancellato anche da Fatture in Cloud. Le lavorazioni torneranno disponibili per un nuovo DDT. Le fatture restano invariate.`))return;
   setBusy(true);setError('');setMessage('');setPdf('');try{const r=await ddtRequest({action,id:d.id,confirm:action==='delete'});if(r.removed){setMessage('DDT eliminato e commessa aggiornato.');await load();}else if(r.url)setPdf(r.url);}catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
- async function reconcile(){setBusy(true);setError('');setMessage('');let cursor=0,count=0;try{do{const r=await sync(cursor);count+=r.removed;cursor=r.next;}while(cursor);await load();setMessage(count?`${count} DDT cancellati in Fatture in Cloud rimossi dal gestionale.`:'DDT aggiornati: nessuna cancellazione da sincronizzare.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function reconcile(){setBusy(true);setError('');setMessage('');let cursor=0,count=0;try{do{const r=await sync(cursor);count+=r.removed;cursor=r.next;}while(cursor);await load();setMonthRevision(v=>v+1);setMessage(count?`${count} DDT cancellati in Fatture in Cloud rimossi dal gestionale.`:'DDT aggiornati: nessuna cancellazione da sincronizzare.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  const sameClient=selected[0]?.clientId;
  const eligible=(d:Ddt)=>d.state==='unbilled'&&!!d.clientId&&(!sameClient||d.clientId===sameClient);
  const visible=documents.filter(d=>filter==='all'||d.state===filter);
@@ -134,6 +137,7 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
    </button>
   </div>
   <div className={'workspace-card '+styles.manager}>
+   <DocumentMonths endpoint="/api/fatture-in-cloud/ddt/manage" type="delivery_note" year={year} month={month} revision={monthRevision} disabled={demo} onChange={setMonth}/>
    <div className={styles.controls}>
     <div className={styles.filters} aria-label="Filtra DDT">
      {[['all','Tutti'],['unbilled','Da fatturare'],['billed','Fatturati'],['unknown','Da verificare']].map(([value,label])=>
@@ -183,7 +187,7 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
       title="Stato verificato tramite il collegamento del DDT alla fattura in Fatture in Cloud">
       {d.pending?'Verifica fattura…':d.state==='billed'?'Fatturato · n. '+d.invoiceNumber:d.state==='unbilled'?'Da fatturare':'Da verificare'}
      </span>
-     <div className={styles.actions}>
+     <div className={styles.actions}><button type="button" className="icon-btn" title="Modifica DDT" aria-label={'Modifica DDT '+d.number} disabled={busy||demo} onClick={()=>setEditRequest({id:d.id,key:++joinKey.current})}><Pencil size={16}/></button>
       <button type="button" className="icon-btn" title="PDF DDT" aria-label={'PDF DDT '+d.number} disabled={busy||demo} onClick={()=>act(d,'open')}><FileText size={16}/></button>
       {admin&&d.invoiceUrl&&<a className="icon-btn" title="PDF fattura" aria-label={'PDF fattura '+d.invoiceNumber} href={d.invoiceUrl} target="_blank" rel="noreferrer"><ReceiptText size={16}/></a>}
       <button type="button" className={'icon-btn '+styles.delete} title="Elimina DDT" aria-label={'Elimina DDT '+d.number} disabled={busy||demo} onClick={()=>act(d,'delete')}><Trash2 size={16}/></button>
@@ -202,6 +206,6 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
    <button type="button" className="btn btn-small btn-primary" disabled={busy||demo} onClick={()=>join(true)}>Unisci e raggruppa</button>
    <button type="button" className="btn btn-small btn-plain" onClick={()=>setSelected([])}>Annulla</button>
   </div>}
-  {admin&&<FicDocumentsPanel store={store} demo={demo} editorOnly joinRequest={joinRequest} onCreated={()=>setSelected([])}/>}
+  <FicDocumentsPanel store={store} demo={demo} editorOnly ddtOnly={!admin} editRequest={editRequest} joinRequest={admin?joinRequest:undefined} onCreated={()=>{setSelected([]);setMonthRevision(v=>v+1);}}/>
  </>;
 }

@@ -1,0 +1,37 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);
+const {editFingerprint,editableDocument,containsEdit}=require('../lib/fic-edit-data.ts');
+const original={id:10,type:'invoice',number:56,numeration:'',date:'2026-12-23',year:2026,subject:'Commessa n. 436',visible_subject:'Commessa n. 436',entity:{id:12,name:'Cliente di prova'},items_list:[{id:51,name:'Stampa',description:'Originale',qty:10,net_price:10,vat:{id:0,value:22,notes:null}}],payments_list:[{id:61,amount:122,due_date:'2027-01-22',status:'not_paid'}],e_invoice:true,ei_status:'not_sent',updated_at:'2026-12-23 09:00:00'};
+assert.equal(editableDocument({...original,number:999},original).number,56);
+assert.equal(editableDocument(original,original).items_list[0].id,51);
+assert.deepEqual(editableDocument(original,original).items_list[0].vat,{id:0});
+for(const patch of [{type:'quote'},{entity:{id:99}},{date:'2027-01-01'},{numeration:'/B'},{items_list:[{...original.items_list[0],id:99}]}])assert.throws(()=>editableDocument({...original,...patch},original));
+assert.notEqual(editFingerprint(original),editFingerprint({...original,notes:'changed'}));
+assert.equal(containsEdit({...original,extra:true},original),true);
+assert.equal(containsEdit({...original,items_list:[{...original.items_list[0],description:'Changed'}]},original),false);
+const code=ts.transpileModule(fs.readFileSync('src/app/api/fatture-in-cloud/documents/edit/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+async function scenario({role='admin',type='invoice',locked=false,eiStatus='not_sent',claimError=false,remoteStatus=200,timeout=false,stale=false,review=false}={}){
+ let remote={...structuredClone(original),type,locked,ei_status:eiStatus},puts=0,totals=0;const records=new Map(),tokens=new Map(),methods=[];let serial=0;
+ function query(){let filter=[],values=null;const q={select:()=>q,eq:(k,v)=>{filter.push(r=>r[k]===v);return q;},in:(k,v)=>{filter.push(r=>v.includes(r[k]));return q;},insert:async row=>{if(claimError||[...records.values()].some(r=>r.company_id===row.company_id&&r.remote_id===row.remote_id&&['saving','uncertain'].includes(r.status)))return {error:{}};records.set(row.id,{...structuredClone(row),created_at:new Date(Date.now()-120000).toISOString()});return {};},update:v=>{values=v;return q;},maybeSingle:async()=>execute(),single:async()=>execute(),then:(resolve,reject)=>Promise.resolve(execute()).then(resolve,reject)};function execute(){const rows=[...records.values()].filter(r=>filter.every(f=>f(r)));if(values)rows.forEach(r=>Object.assign(r,values));return {data:rows[0]?structuredClone(rows[0]):null};}return q;}
+ const db={from:()=>query()};class FicError extends Error{constructor(message,status=400){super(message);this.status=status;}}
+ const exports={};vm.runInNewContext(code,{exports,URL,Response,AbortSignal,fetch:async(url,init)=>{methods.push(init.method);if(url.endsWith('/totals')){totals++;return Response.json({data:{amount_due:146.4,amount_net:120,amount_vat:26.4}});}puts++;const sent=JSON.parse(init.body);assert.equal(init.method,'PUT');assert.ok(url.endsWith('/issued_documents/10'));assert.equal(sent.data.number,56);assert.equal(sent.data.items_list[0].id,51);assert.equal(sent.data.payments_list[0].id,61);if(remoteStatus===200)remote={...remote,...sent.data,updated_at:'2026-12-23 10:00:00'};if(timeout)throw Error('timeout');return Response.json(remoteStatus===200?{data:remote}:{error:{message:'Refused'}},{status:remoteStatus});},require:name=>{
+ if(name==='@/lib/fic-server')return {FicError,bearer:()=>'',sameOrigin:()=>{},admin:async()=>{if(role!=='admin')throw new FicError('forbidden',403);},connection:async()=>({row:{company_id:1},tokens:{access_token:'test'}}),ficGet:async(token,path)=>path.includes('/info')?{data:{}}:{data:structuredClone(remote)},seal:data=>{const key='token-'+(++serial);tokens.set(key,data);return key;},unseal:key=>tokens.get(key),failure:e=>Response.json({error:e.message},{status:e.status||502})};
+ if(name==='@/lib/fic-ddt-server')return {ddtContext:async()=>({db,userId:'actor'})};
+ if(name.startsWith('@/lib/'))return require('../lib/'+name.slice(6)+'.ts');return require(name);
+ }});
+ const get=await exports.GET(new Request('https://test.invalid?id=10'));
+ if(locked||(role!=='admin'&&type!=='delivery_note')||(type==='invoice'&&eiStatus==='sent')){assert.equal(get.status,role!=='admin'&&type!=='delivery_note'?403:409);assert.equal(puts,0);return;}
+ assert.equal(get.status,200);const editor=await get.json();
+ if(stale)remote.notes='Changed externally';
+ const post=body=>exports.POST(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({id:10,...body})}));
+ const previewResponse=await post({action:'preview',baseline:editor.baseline,document:{...editor.data,number:999,items_list:[{...editor.data.items_list[0],net_price:12,description:'Updated'}]}});
+ if(stale){assert.equal(previewResponse.status,409);assert.equal(totals,0);assert.equal(puts,0);return;}
+ assert.equal(previewResponse.status,200);const preview=await previewResponse.json();assert.equal(puts,0);assert.equal(totals,1);
+ const saved=await post({action:'save',confirmation:preview.confirmation});
+ if(claimError){assert.equal(saved.status,409);assert.equal(puts,0);return;}
+ if(timeout){assert.equal(saved.status,409);assert.equal([...records.values()][0].status,'uncertain');if(review)remote.items_list[0].description='Changed externally after save';const pending=await (await exports.GET(new Request('https://test.invalid?id=10'))).json();assert.ok(pending.pending);const checked=await post({action:'verify',operationId:pending.pending});if(review){assert.equal(checked.status,409);assert.equal((await post({action:'accept-current',operationId:pending.pending,baseline:pending.baseline})).status,409);const accepted=await post({action:'accept-current',operationId:pending.pending,baseline:pending.baseline,confirm:true});assert.equal(accepted.status,200);assert.equal([...records.values()][0].status,'reviewed');assert.equal([...records.values()][0].resolved_by,'actor');}else{assert.equal(checked.status,200);assert.equal((await checked.json()).saved,true);}assert.equal(puts,1);return;}
+ if(remoteStatus===422){assert.equal(saved.status,422);assert.equal([...records.values()][0].status,'failed');return;}
+ assert.equal(saved.status,200);assert.equal([...records.values()][0].status,'saved');assert.equal(puts,1);assert.equal(remote.number,56);assert.equal(remote.items_list[0].description,'Updated');
+ const repeat=await post({action:'save',confirmation:preview.confirmation});assert.equal(repeat.status,200);assert.equal(puts,1);
+}
+(async()=>{for(const options of [{},{role:'operator'},{role:'operator',type:'delivery_note'},{locked:true},{eiStatus:'sent'},{claimError:true},{remoteStatus:422},{timeout:true},{timeout:true,review:true},{stale:true}])await scenario(options);console.log('PASS existing-document PUT, immutable numbering and IDs, staff DDT-only permissions, stale version/lock guards, failed and uncertain saves, verification and replay without duplicate writes.');})().catch(error=>{console.error(error);process.exitCode=1;});

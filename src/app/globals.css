@@ -662,3 +662,61 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
 }
 .workspace-year-filter small {font-size:11px}
 @media (pointer:coarse) {.workspace-year-filter select {min-height:40px;font-size:16px}}
+
+/* Document navigation and FIC-style document composition. */
+.document-months{display:flex;position:relative;overflow-x:auto;gap:0;border-bottom:1px solid #dcd7da;background:#faf9fa;margin-bottom:10px;scrollbar-width:thin}
+.document-months>button{flex:1;min-width:76px;min-height:64px;border:0;border-right:1px solid #e4dfe2;border-bottom:3px solid transparent;background:transparent;padding:9px 7px;font:inherit;font-size:12px;color:#4d4149;cursor:pointer}
+.document-months>button small{display:block;margin-top:8px;color:#83747d;font-size:11px}
+.document-months>button[aria-pressed=true]{border-bottom-color:#862d4c;background:#f2e7ec;color:#792640;font-weight:700}
+.document-months>button:hover{background:#eee8ec}.document-months>button:focus-visible{outline:2px solid #862d4c;outline-offset:-3px}
+.document-months>.document-month-all{min-width:110px}.document-month-year{align-self:center;white-space:nowrap;padding:6px;color:#75646f;font-size:11px}
+.fic-composer{width:min(1480px,calc(100vw - 24px))}
+.fic-composer .workspace-fieldset{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.fic-composer .workspace-fieldset>.fic-identity{grid-column:1/-1;display:grid;grid-template-columns:minmax(230px,1fr) minmax(280px,1.15fr) minmax(240px,1.2fr);gap:16px;background:transparent;border:0;padding:0}
+.fic-composer .fic-customer-card,.fic-composer .fic-document-card{border:1px solid #ded9dd;background:#fff;border-radius:5px;padding:12px}
+.fic-composer .fic-client-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fic-composer .fic-client-fields>.form-field:first-child,.fic-composer .fic-client-fields>.form-field:nth-child(4),.fic-composer .fic-client-fields>.form-field:nth-child(5){grid-column:1/-1}
+.fic-composer .fic-document-card>.fic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fic-composer .fic-document-card>.fic-subject-fields{grid-template-columns:minmax(0,1fr)}
+.fic-composer .fic-options-card{min-width:0}.fic-composer .fic-options-card>.fic-field-group{background:#fff;margin:0 0 10px;padding:14px}
+.fic-composer .fic-products-section{grid-column:1;grid-row:2}.fic-composer .fic-products-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.fic-products-heading>label{font-size:11px;display:flex;gap:5px;align-items:center}
+.fic-composer .fic-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,.8fr);gap:6px 12px;background:#fff;padding:10px}
+.fic-composer .fic-item-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+.fic-composer .fic-product-copy{display:grid;gap:6px;min-width:0}.fic-composer .fic-product-copy input{width:100%;min-height:32px;padding:6px 8px}
+.fic-composer .fic-product-copy .fic-line-description{grid-column:auto!important;grid-row:auto!important}
+.fic-composer .fic-product-copy textarea{width:100%;height:100px;min-height:100px;padding:7px 8px}
+.fic-composer .fic-item>.fic-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;margin:0}
+.fic-composer .fic-item>details{grid-column:1/-1}.fic-composer .fic-item>details>.fic-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fic-composer .workspace-fieldset>.fic-summary{grid-column:2;grid-row:2/4;position:sticky;top:0;padding:18px;background:#fff;border-top:3px solid #862d4c}
+.fic-composer .fic-summary p{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin:12px 0}
+.fic-composer .fic-summary small{display:block;color:#786b74;line-height:1.6;font-size:11px;margin:12px 0}
+.fic-composer .fic-summary .fic-total-label{border-top:1px solid #e1dade;padding-top:14px;align-items:center}.fic-total-label strong{font-size:22px;color:#792640}
+.fic-composer .fic-summary>.btn{width:100%;margin-top:8px;white-space:normal}
+.fic-composer .workspace-fieldset>.fic-payments-section{grid-column:1;grid-row:3;grid-template-columns:minmax(0,1fr);display:block}
+.fic-composer .fic-payments-section>.form-field{margin:10px 0}.fic-composer .fic-payments-section>.form-field textarea{width:100%;min-height:90px;padding:8px}
+.fic-composer>footer>.btn-primary{display:none}
+@media(max-width:1050px){.fic-composer .workspace-fieldset{grid-template-columns:minmax(0,1fr) 250px}.fic-composer .workspace-fieldset>.fic-identity{grid-template-columns:repeat(2,minmax(0,1fr))}.fic-composer .fic-options-card{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px}.fic-composer .fic-item{grid-template-columns:minmax(0,1fr)}.fic-composer .fic-item>.fic-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.fic-composer .workspace-fieldset{display:flex;flex-direction:column}.fic-composer .workspace-fieldset>*{width:100%}.fic-composer .workspace-fieldset>.fic-identity{grid-template-columns:1fr}.fic-composer .fic-options-card{display:block}.fic-composer .workspace-fieldset>.fic-summary{position:static;order:4}.fic-composer .fic-products-section{order:2}.fic-composer .fic-payments-section{order:3}.fic-composer>footer>.btn-primary{display:inline-flex}.fic-composer .fic-item>details>.fic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.document-months>button{min-width:80px}}
+.fic-composer .fic-document-kind{grid-column:1/-1;display:flex;align-items:end;gap:14px;max-width:620px;margin:0 auto 2px;width:100%}.fic-document-kind>.form-field{flex:1}.fic-document-kind>strong{font-size:13px;font-weight:500;align-self:center;white-space:nowrap;color:#746670}
+.fic-composer .fic-document-kind select{padding:7px;min-height:34px;width:100%}.fic-check-field{display:flex;align-items:center;gap:5px;font-size:12px;min-height:32px}.fic-check-field input{min-height:0!important;accent-color:#862d4c}
+.fic-composer .workspace-fieldset>.fic-identity{grid-row:2}.fic-composer .fic-products-section{grid-row:3}.fic-composer .workspace-fieldset>.fic-summary{grid-row:3/5}.fic-composer .workspace-fieldset>.fic-payments-section{grid-row:4}
+.fic-composer .fic-electronic>.fic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.fic-composer .fic-electronic>.form-field{margin:8px 0}
+.fic-composer .fic-rich-notes{margin:14px 0;grid-column:1/-1}.fic-rich-notes>label{display:block;font-size:12px;font-weight:600;margin-bottom:6px}.fic-notes-toolbar{display:flex;gap:3px;border:1px solid #dcd7da;border-bottom:0;background:#f8f6f7;padding:5px}.fic-notes-toolbar button{width:30px;height:28px;border:0;background:transparent;cursor:pointer;color:#4f414a}.fic-notes-toolbar button:hover{background:#e8dce2}.fic-rich-notes>[role=textbox]{min-height:110px;padding:12px;border:1px solid #dcd7da;background:white;outline-color:#862d4c;font-size:13px;line-height:1.55}.fic-rich-notes>[role=textbox] p{font-size:inherit}
+.fic-composer .fic-product-copy{grid-template-columns:85px minmax(0,1fr)}.fic-composer .fic-product-copy>.fic-line-description{grid-column:1/-1!important}.fic-composer .fic-product-copy .fic-line-description textarea{height:110px;min-height:110px}
+.fic-composer .fic-attachment{display:block;border:1px dashed #c8b7c1;padding:12px;background:#faf8fa}.fic-composer .fic-attachment input{display:block;margin-top:8px;max-width:100%}
+@media(max-width:760px){.fic-composer .fic-document-kind{align-items:center;flex-wrap:wrap;gap:8px}.fic-composer .fic-document-kind>.form-field{min-width:140px}.fic-composer .fic-document-kind>strong{font-size:11px}.fic-composer .fic-summary{order:4}}
+
+.fic-rich-notes>[role=textbox]{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.fic-composer .btn-primary{background:#23764b;border-color:#23764b;color:white}.fic-composer .btn-primary:hover{background:#1b613d;border-color:#1b613d}.fic-composer .fic-products-section>.btn{background:#267fa4;border-color:#267fa4;color:white}
+
+.fic-composer .workspace-fieldset>.fic-editor-section.fic-products-section{grid-column:1;grid-row:3}
+.fic-composer .workspace-fieldset>.fic-identity{align-items:start}
+.fic-composer>header{padding:9px 16px}.fic-composer>header h2{font-size:19px}.fic-composer>header small{font-size:9px}.fic-composer>header p{font-size:11px}
+.fic-composer .fic-document-card>.fic-meta-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fic-composer .fic-fields{margin:4px 0;gap:5px 8px}
+.fic-composer .fic-fields input,.fic-composer .fic-fields select,.fic-composer .fic-fields textarea,.fic-composer .fic-product-copy input{min-height:28px;padding:4px 7px;font-size:12px;border-radius:4px}
+.fic-composer .fic-auto-number{min-height:28px}.fic-composer .fic-field-group{padding:7px}.fic-composer .fic-document-card>.form-field{margin:5px 0}.fic-composer .fic-document-card>.form-field>select{min-height:28px;padding:4px 7px}
+.fic-composer .fic-electronic .form-field select,.fic-composer .fic-electronic .form-field input{width:100%;min-width:0}.fic-composer .fic-electronic .fic-field-group{margin-bottom:0}
+@media(max-width:760px){.fic-composer .workspace-fieldset>.fic-editor-section.fic-products-section{grid-column:auto;grid-row:auto}.fic-composer .fic-fields input,.fic-composer .fic-fields select,.fic-composer .fic-fields textarea,.fic-composer .fic-product-copy input{font-size:16px;min-height:36px}.fic-composer .fic-document-card>.fic-meta-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -1,4 +1,4 @@
-import {documentYearQuery} from '@/lib/calendar-year';
+import {documentPeriodQuery,documentYearQuery} from '@/lib/calendar-year';
 import {freshDocumentData,ficValidationMessage} from '@/lib/fic-create-data';
 import {reconcilePayments,applyPaymentTerms} from '@/lib/fic-payments';
 import {ddtInvoiceLink} from '@/lib/fic-ddt-status';
@@ -54,9 +54,10 @@ export async function GET(request:Request){try{
   const info=metadata.data;
   return json({info,data:transformed?.data,source:transformed?.source,sources:transformed&&'sources' in transformed?transformed.sources:undefined,companyId:ctx.company});
  }
- const year=q.get('year'),period=documentYearQuery(year);
- if(year&&!period)throw new FicError('Anno non valido.');
+ const year=q.get('year'),month=q.get('month'),period=documentPeriodQuery(year,month);
+ if((year||month)&&!period)throw new FicError('Anno o mese non valido.');
  const page=Math.max(1,Math.min(100000,Number(q.get('page'))||1));
+ if(mode==='months'){if(!year||month)throw new FicError('Seleziona un anno valido.');return json(await ficGet(ctx.c.tokens.access_token,`/c/${ctx.company}/issued_documents?type=${type}&page=${page}&per_page=100&fields=id,date&sort=-date&q=${encodeURIComponent(period)}`));}
  const data=await ficGet(ctx.c.tokens.access_token,`/c/${ctx.company}/issued_documents?type=${type}&page=${page}&per_page=25&fieldset=detailed&sort=-date${period?"&q="+encodeURIComponent(period):""}`);
  return json(data);
  }catch(e){return failure(e);}}
