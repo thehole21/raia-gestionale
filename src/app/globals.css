@@ -720,3 +720,19 @@ dialog[open] :is(.duplicate-body,.fic-editor-body,.multi-options,.staff-message-
 .fic-composer .fic-auto-number{min-height:28px}.fic-composer .fic-field-group{padding:7px}.fic-composer .fic-document-card>.form-field{margin:5px 0}.fic-composer .fic-document-card>.form-field>select{min-height:28px;padding:4px 7px}
 .fic-composer .fic-electronic .form-field select,.fic-composer .fic-electronic .form-field input{width:100%;min-width:0}.fic-composer .fic-electronic .fic-field-group{margin-bottom:0}
 @media(max-width:760px){.fic-composer .workspace-fieldset>.fic-editor-section.fic-products-section{grid-column:auto;grid-row:auto}.fic-composer .fic-fields input,.fic-composer .fic-fields select,.fic-composer .fic-fields textarea,.fic-composer .fic-product-copy input{font-size:16px;min-height:36px}.fic-composer .fic-document-card>.fic-meta-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Larger entry fields for fiscal documents and DDT. */
+.fic-composer .form-field,.fic-document-dialog .form-field{font-size:12px}
+.fic-composer .form-field :is(input:not([type=checkbox]),select,textarea),
+.fic-document-dialog .form-field :is(input:not([type=checkbox]),select,textarea){font-size:13.2px;min-height:31px}
+.fic-composer .fic-line-description textarea{min-height:121px}
+.fic-composer .fic-rich-notes>[role=textbox]{font-size:14.3px}
+.fic-document-dialog .form-field :is(input,textarea){padding-block:8px}
+:is(.fic-composer,.fic-document-dialog) [data-prefilled=true]>:is(input,select,textarea),
+.fic-composer .fic-client-trigger[aria-label="Cliente Fatture in Cloud"]{font-weight:650}
+.fic-composer .fic-catalog-picker{grid-column:1/-1;min-width:0}
+.fic-composer .fic-catalog-picker .multi-trigger{width:auto;max-width:100%;min-height:31px;font-size:13.2px}
+@media(max-width:760px){
+ .fic-composer .form-field :is(input:not([type=checkbox]),select,textarea),
+ .fic-document-dialog .form-field :is(input:not([type=checkbox]),select,textarea){font-size:17.6px;min-height:40px}
+}

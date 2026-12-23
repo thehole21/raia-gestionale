@@ -1,3 +1,4 @@
+import {fillFicProductRows} from '@/lib/fic-products';
 import {documentPeriodQuery,documentYearQuery} from '@/lib/calendar-year';
 import {freshDocumentData,ficValidationMessage} from '@/lib/fic-create-data';
 import {reconcilePayments,applyPaymentTerms} from '@/lib/fic-payments';
@@ -52,7 +53,8 @@ export async function GET(request:Request){try{
   if(ids&&type!=='invoice')throw new FicError('I DDT possono essere uniti in fattura.');
   const [metadata,transformed]=await Promise.all([ficGet(ctx.c.tokens.access_token,`/c/${ctx.company}/issued_documents/info?type=${type}`),ids?joinDdtData(ctx.c.tokens.access_token,ctx.company,ids,q.get('group')==='1'):q.get('sourceId')?sourceData(ctx,id(q.get('sourceId')),type):Promise.resolve(null)]);
   const info=metadata.data;
-  return json({info,data:transformed?.data,source:transformed?.source,sources:transformed&&'sources' in transformed?transformed.sources:undefined,companyId:ctx.company});
+  const filled=transformed?.data?await fillFicProductRows(ctx.c.tokens.access_token,ctx.company,transformed.data,'sources' in transformed?transformed.sources as any[]:[transformed.source]):null;
+  return json({info,data:filled?.data,warnings:filled?.warnings,source:transformed?.source,sources:transformed&&'sources' in transformed?transformed.sources:undefined,companyId:ctx.company});
  }
  const year=q.get('year'),month=q.get('month'),period=documentPeriodQuery(year,month);
  if((year||month)&&!period)throw new FicError('Anno o mese non valido.');
