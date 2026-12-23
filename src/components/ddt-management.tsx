@@ -86,8 +86,22 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
    document.removeEventListener('keydown',escape);
   };
  },[previewRow,previewId]);
- function toggle(d:Ddt){setSelected(old=>old.some(x=>x.id===d.id)?old.filter(x=>x.id!==d.id):[...old,d]);}
- function join(group:boolean){setJoinRequest({ids:selected.map(d=>d.id),group,key:++joinKey.current});}
+ const mixedClients=selected.some(ddt=>ddt.clientId!==selected[0].clientId);
+ const canJoin=admin&&!demo&&selected.length>0&&!mixedClients;
+ const joinHint=mixedClients?'Per unire i DDT, seleziona documenti dello stesso cliente.':'';
+ function toggle(ddt:Ddt){
+  setPreview(undefined);
+  setSelected(previous=>{
+   if(previous.some(item=>item.id===ddt.id))return previous.filter(item=>item.id!==ddt.id);
+   if(previous.length>=50||ddt.state!=='unbilled'||!ddt.clientId)return previous;
+   return [...previous,ddt];
+  });
+ }
+ function join(group:boolean){
+  if(!canJoin||busy)return;
+  setPreview(undefined);
+  setJoinRequest({ids:selected.map(ddt=>ddt.id),group,key:++joinKey.current});
+ }
  const [documents,setDocuments]=useState<Ddt[]>([]),[next,setNext]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[pdf,setPdf]=useState(''),[filter,setFilter]=useState('all'),[loading,setLoading]=useState(false),[total,setTotal]=useState(0);
  const abort=useRef<AbortController|null>(null),sequence=useRef(0);
  const [verifying,setVerifying]=useState(false);
@@ -107,14 +121,22 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
   finally{if(seq===sequence.current){setLoading(false);setVerifying(false);}}
  },[demo,query,year,month]);
  useEffect(()=>{setSelected([]);setPreview(undefined);setPdf('');setTotal(0);setMessage('');},[year,month]);
- useEffect(()=>{setDocuments([]);setNext(0);void load();const changed=()=>{void load();};const refresh=()=>{if(!document.hidden)void load();};window.addEventListener('raia-ddt-changed',changed);window.addEventListener('focus',refresh);return()=>{abort.current?.abort();++sequence.current;window.removeEventListener('raia-ddt-changed',changed);window.removeEventListener('focus',refresh);};},[load]);
+ useEffect(()=>{
+  setNext(0);
+  void load();
+  return()=>{abort.current?.abort();++sequence.current;};
+ },[load]);
+ useEffect(()=>{
+  const changed=()=>{void load();};
+  window.addEventListener('raia-ddt-changed',changed);
+  return()=>window.removeEventListener('raia-ddt-changed',changed);
+ },[load]);
  async function act(d:Ddt,action:'open'|'delete'){
   if(action==='delete'&&!window.confirm(`Eliminare il DDT n. ${d.number} di ${d.client}? Verrà cancellato anche da Fatture in Cloud. Le lavorazioni torneranno disponibili per un nuovo DDT. Le fatture restano invariate.`))return;
   setBusy(true);setError('');setMessage('');setPdf('');try{const r=await ddtRequest({action,id:d.id,confirm:action==='delete'});if(r.removed){setMessage('DDT eliminato e commessa aggiornato.');await load();}else if(r.url)setPdf(r.url);}catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  async function reconcile(){setBusy(true);setError('');setMessage('');let cursor=0,count=0;try{do{const r=await sync(cursor);count+=r.removed;cursor=r.next;}while(cursor);await load();setMonthRevision(v=>v+1);setMessage(count?`${count} DDT cancellati in Fatture in Cloud rimossi dal gestionale.`:'DDT aggiornati: nessuna cancellazione da sincronizzare.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- const sameClient=selected[0]?.clientId;
- const eligible=(d:Ddt)=>d.state==='unbilled'&&!!d.clientId&&(!sameClient||d.clientId===sameClient);
+ const eligible=(ddt:Ddt)=>ddt.state==='unbilled'&&!!ddt.clientId;
  const visible=documents.filter(d=>filter==='all'||d.state===filter);
  useEffect(()=>{if(filter==='all'||!next||loading||verifying||busy||error||visible.length>=25)return;const timer=setTimeout(()=>{void load(next);},400);return()=>clearTimeout(timer);},[filter,next,loading,verifying,busy,error,visible.length,load]);
  const loadMoreFooter=useRef<HTMLDivElement>(null);
@@ -148,12 +170,12 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
      placeholder="Cerca DDT, cliente o commessa…" value={search} onChange={e=>{setSearch(e.target.value);setPreview(undefined);}}/>
    </div>
    {admin&&<div className={styles.join}>
-    <strong>{selected.length?selected.length+' selezionati · '+selected[0].client:'Seleziona i DDT dello stesso cliente'}</strong>
-    <button className="btn btn-small btn-primary" disabled={demo||busy||!selected.length}
+    <strong aria-live="polite">{joinHint||(selected.length?selected.length+' selezionati · '+selected[0].client:'Seleziona i DDT da unire')}</strong>
+    <button className="btn btn-small btn-primary" type="button" disabled={busy||!canJoin}
      title="Mantieni separate le righe dei DDT" onClick={()=>join(false)}>Unisci</button>
-    <button className="btn btn-small btn-primary" disabled={demo||busy||!selected.length}
+    <button className="btn btn-small btn-primary" type="button" disabled={busy||!canJoin}
      title="Accorpa gli articoli tramite Fatture in Cloud" onClick={()=>join(true)}>Unisci e raggruppa</button>
-    {!!selected.length&&<button className="btn btn-small btn-plain" onClick={()=>setSelected([])}>Annulla selezione</button>}
+    <button type="button" className="btn btn-small btn-plain" disabled={!selected.length} onClick={()=>setSelected([])}>Annulla selezione</button>
    </div>}
    {demo&&<p className={styles.notice}>La gestione dei DDT richiede l’accesso a Fatture in Cloud.</p>}
    {error&&<p role="alert" className={'error-text '+styles.notice}>{error}</p>}
@@ -201,11 +223,11 @@ export function DdtPanel({demo,store,year=''}:{demo:boolean;store:Store;year?:st
   </div>
   {preview&&activePreview&&<DdtPreview key={activePreview.id} ddt={activePreview} row={preview.row} pinned={preview.pinned} id={previewId}/>}
   {admin&&selected.length>0&&<div className="ddt-selection-dock" role="region" aria-label="Azioni DDT selezionati">
-   <strong>{selected.length} DDT · {selected[0].client}</strong>
-   <button type="button" className="btn btn-small btn-primary" disabled={busy||demo} onClick={()=>join(false)}>Unisci</button>
-   <button type="button" className="btn btn-small btn-primary" disabled={busy||demo} onClick={()=>join(true)}>Unisci e raggruppa</button>
+   <strong>{joinHint||`${selected.length} DDT · ${selected[0].client}`}</strong>
+   <button type="button" className="btn btn-small btn-primary" disabled={busy||!canJoin} onClick={()=>join(false)}>Unisci</button>
+   <button type="button" className="btn btn-small btn-primary" disabled={busy||!canJoin} onClick={()=>join(true)}>Unisci e raggruppa</button>
    <button type="button" className="btn btn-small btn-plain" onClick={()=>setSelected([])}>Annulla</button>
   </div>}
-  <FicDocumentsPanel store={store} demo={demo} editorOnly ddtOnly={!admin} editRequest={editRequest} joinRequest={admin?joinRequest:undefined} onCreated={()=>{setSelected([]);setMonthRevision(v=>v+1);}}/>
+  <FicDocumentsPanel store={store} demo={demo} editorOnly ddtOnly={!admin} editRequest={editRequest} joinRequest={admin?joinRequest:undefined} onCreated={()=>{setSelected([]);setMonthRevision(v=>v+1);void load();}}/>
  </>;
 }
