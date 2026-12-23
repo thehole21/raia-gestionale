@@ -289,3 +289,25 @@
 @media (pointer: coarse) {
   .relatedButton, .relatedDisclosure summary, .billingActions select {min-height: 36px}
 }
+
+/* Keep the same toolbar in the register before and after the first selection. */
+.ddtToolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  justify-content: start;
+}
+
+.ddtToolbar strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container document-register (max-width: 560px) {
+  .ddtToolbar {grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;}
+  .ddtToolbar strong {grid-column: 1 / -1; width: 100%;}
+  .ddtToolbar button {white-space: normal; padding-inline: 5px; line-height: 1.15; min-height: 36px;}
+}
