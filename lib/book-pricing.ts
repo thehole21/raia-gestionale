@@ -1,7 +1,5 @@
 import type { BookSpec, BookItem } from './book-spec';
-// Enable after the reviewed Supabase migration is applied and submission tests pass.
-export const BOOK_SUBMISSION_ENABLED=false;
-export const PRICE_VERSION='raia-libri-2026-03-v1';
+export const PRICE_VERSION='raia-libri-2026-03-v2';
 export const COVER_COATED='Patinata 250 g plastificata';
 export const COVER_MARKED='Marcata 250 g';
 export const IVORY='Edizioni avorio 80 gr M. 1,6';
@@ -40,7 +38,7 @@ export function bookPrice(spec:BookSpec):{price:BookPrice|null;errors:string[]}{
   const net=cents(baseUnit*s.copies*(1-discountPercent/100));
   return {title:s.title,copies:s.copies,baseUnit,discountPercent,unitNet:Number((net/s.copies).toFixed(8)),net};
  });
- const minimumFee=kind==='sample'?0:books.some(s=>s.copies<20)?(kind==='mixed'?50:30):0;
+ const minimumFee=kind==='mixed'&&books.some(s=>s.copies<20)?50:0;
  const printNet=cents(items.reduce((n,i)=>n+i.net,0)),shippingNet=shipments*5;
  return {price:{version:PRICE_VERSION,items,printNet,minimumFee,shippingNet,shipments,totalNet:cents(printNet+minimumFee+shippingNet),vatIncluded:false},errors:[]};
 }

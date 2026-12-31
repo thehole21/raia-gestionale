@@ -6,7 +6,7 @@ import { type Quote, type BookSpec, specLabels } from '@/lib/book-spec';
 export function SpecSummary({spec}:{spec:BookSpec}) {return <dl className="quote-spec">{Object.entries(specLabels).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{(typeof spec[k as keyof BookSpec]==='boolean'?(spec[k as keyof BookSpec]?'Sì':'No'):String(spec[k as keyof BookSpec]??''))||'—'}</dd></div>)}</dl>;}
 export function BookPdf({path,label}:{path:string;label:string}) {
  const [url,setUrl]=useState(''); const [error,setError]=useState('');
- useEffect(()=>{let live=true;let objectUrl=''; setUrl('');setError('');cloud().storage.from('raia-customer-files').download(path).then(({data,error})=>{if(!live)return;if(error){setError('PDF non disponibile. Riprova riaprendo il dettaglio.');return;}objectUrl=URL.createObjectURL(data);setUrl(objectUrl);});return()=>{live=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};},[path]);
+ useEffect(()=>{let live=true;let objectUrl=''; setUrl('');setError('');cloud().storage.from('raia-customer-files').download(path).then(({data,error})=>{if(!live)return;if(error){setError('PDF non disponibile. Riprova riaprendo il dettaglio.');return;}objectUrl=URL.createObjectURL(data.slice(0,data.size,'application/pdf'));setUrl(objectUrl);});return()=>{live=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};},[path]);
  return <section className="portal-pdf"><div><h3>{label}</h3>{url&&<a className="btn btn-small btn-plain" href={url} download={label+'.pdf'}>Scarica PDF</a>}</div>{error?<p role="alert">{error}</p>:url?<iframe title={label} src={url+'#view=FitH'} sandbox="allow-same-origin allow-scripts allow-downloads"/>:<p>Caricamento PDF…</p>}</section>;
 }
 export function BookRequestDetails({id}:{id:string}) {
